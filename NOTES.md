@@ -1,20 +1,22 @@
 # Notes, December 28, 2026
 
-Beatoven No. 8 is split into three top-level folders.
+This package uses the media in Downloads from today. Files that were not in Downloads were left out.
 
-- `Hardware/` holds the files that were already in the repository, plus the simulator and today's other files.
-- `Compressor/` holds the compression side, cut at Z = 365.3 mm.
-- `Combustion/` holds the combustion side, the revised hot side from that same cut through the nozzle.
+## Folders
+
+- `Hardware/` has the files that were already on the page, the simulator, and the other downloads from today.
+- `Compressor/` has the compression side, `turbojet_front_section_without_hot_side.stl`.
+- `Combustion/` has the revised hot side, including the V-gutter flame holder and the perforated liner.
 
 ## What changed
 
-- The simulator moved from `SIMULATION/` to `Hardware/SIMULATION/`. The run commands in the root README point at the new path.
-- `Compressor/compression_side.stl` is the compression side after the fuel-system modification: a manifold ring, 8 nozzles, and a side feed line. The compression side from before that change is kept as `Hardware/today/compression_side_before_fuel_system.stl`.
-- `Combustion/` has the revised afterburner hot side: the assembled mesh, the separate parts, and the renders.
-- Each of those two sides has a low-detail copy, made by snapping vertices to a 6 mm grid, the same method used for the earlier whole-engine low-detail mesh.
-- `Hardware/whole_engine_low_detail.stl` is that earlier low-detail whole engine. It matches the older engine length, ending near Z = 606 mm. It does not include the lengthened revised afterburner, which ends at Z = 885 mm.
-- `Hardware/today/` keeps the other files from today: the open engine with the bottom casing closed and the shaft gears removed, the earlier hot-side split, and the fuel-system diagrams.
+- The simulator moved from `SIMULATION/` to `Hardware/SIMULATION/`.
+- Today's downloads were sorted into those three folders.
+- The page now shows the revised afterburner views, and it records where the work stands.
 
-## Fuel system
+## Where the work stands
 
-The fuel-system modification arrived as `compressor_with_fuel_system.stl`. That file is the one in `Compressor/`.
+- The revised afterburner uses V-gutter flame holders and a perforated liner.
+- The simulation does not report thrust with the inputs it ships with. That still has to be fixed.
+- After the fuel system is fixed, the next additions are air bleed-off and an auxiliary power unit.
+- The engine was split into stage folders so detailed work can stay inside the detail window. That split is in the open pull request, and it is not on the main page.
