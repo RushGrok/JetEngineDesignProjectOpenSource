@@ -11,17 +11,17 @@ The geometry is a 3D-printable display model. This program does not contain meas
 Python 3.9 or newer. No extra packages.
 
 ```bash
-python3 turbojet_sim.py
+python3 SIMULATION/turbojet_sim.py
 ```
 
 Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The server does not open a browser unless you pass `--open`.
 
-On a Mac you can also double-click `Run Turbojet Sim.command`.
+On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`.
 
 Check the blank-input gate and the internal balance check:
 
 ```bash
-python3 turbojet_sim.py --self-test
+python3 SIMULATION/turbojet_sim.py --self-test
 ```
 
 Stop the panel with Ctrl+C in the terminal that started it.
@@ -45,10 +45,10 @@ Required inputs that are not in the CAD include fuel heating value and fuel flow
 
 | File | Role |
 | --- | --- |
-| `turbojet_sim.py` | Cycle model and local panel server |
-| `panel.html` | Instrument page |
-| `engine.png` | Cutaway used by the panel |
-| `Run Turbojet Sim.command` | Mac launcher |
+| `SIMULATION/turbojet_sim.py` | Cycle model and local panel server |
+| `SIMULATION/panel.html` | Instrument page |
+| `SIMULATION/engine.png` | Cutaway used by the panel |
+| `SIMULATION/Run Turbojet Sim.command` | Mac launcher |
 
 ## Hardware
 
