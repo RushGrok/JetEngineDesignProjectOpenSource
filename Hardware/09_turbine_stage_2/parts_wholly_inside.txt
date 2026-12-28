@@ -1,0 +1,9 @@
+Bodies from Hardware/turbojet_five_stage_full_engine_parts/parts.zip
+whose Z extent lies inside this segment. Bodies that cross a cut are
+listed in Hardware/whole_engine_low_detail/parts_that_cross_segments.txt.
+count: 4
+
+part_1760.stl
+part_1761.stl
+part_1762.stl
+part_1763.stl
