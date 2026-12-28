@@ -1080,7 +1080,7 @@ def self_test() -> None:
 
 def serve(open_browser: bool) -> None:
     sim = SimServer()
-    page = Path(__file__).with_name("panel.html")
+    page = Path(__file__).with_name("panel_python.html")
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802

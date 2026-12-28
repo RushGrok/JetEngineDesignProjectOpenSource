@@ -19,7 +19,7 @@ Build video: [Turbojet Engine with Variable-Pitch Blade Control](https://www.you
 
 ## Today
 
-The engine is packaged in three folders: [Hardware](Hardware/), [Compressor](Compressor/), and [Combustion](Combustion/).
+The engine is packaged in four folders: [Hardware](Hardware/), [Compressor](Compressor/), [Combustion](Combustion/), and [SIMULATION](SIMULATION/).
 
 <table>
 <tr>
@@ -35,7 +35,7 @@ The engine is packaged in three folders: [Hardware](Hardware/), [Compressor](Com
 ### Where it stands
 
 - The revised afterburner has V-gutter flame holders and perforated sides.
-- The simulation does not report thrust with the inputs it ships with. We have to come back and fix that.
+- The C++ station model reports thrust at the Denver defaults once throttle is advanced. 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.
 - After the fuel system is fixed, the next additions are air bleed-off and an auxiliary power unit.
 - The engine was split by stage so detailed work fits the detail window.
 
@@ -45,37 +45,57 @@ Notes on this packaging are in [NOTES.md](NOTES.md).
 
 | Folder | What is in it |
 | --- | --- |
-| [`Hardware/`](Hardware/) | Whole-engine files, renders, the simulator, and the other downloads from today |
+| [`Hardware/`](Hardware/) | Whole-engine files, renders, and the other downloads from today |
 | [`Compressor/`](Compressor/) | Compression side, from the inlet to the cut at Z = 365.3 mm |
 | [`Combustion/`](Combustion/) | Revised hot side, from that cut through the nozzle |
+| [`SIMULATION/`](SIMULATION/) | C++17 station model, browser panel, and the earlier Python simulator |
 
 ## Run
 
-Python 3.9 or newer. No extra packages.
+The station simulator also runs in the browser on GitHub Pages:
+
+[https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html)
+
+GitHub Pages serves the same C++ model compiled to WebAssembly. The local C++ server is below.
+
+C++17 compiler:
 
 ```bash
 git clone https://github.com/RushGrok/JetEngineDesignProjectOpenSource.git
-cd JetEngineDesignProjectOpenSource
-python3 Hardware/SIMULATION/turbojet_sim.py
+cd JetEngineDesignProjectOpenSource/SIMULATION
+make
+./turbojet_sim
 ```
 
-Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The server does not open a browser unless you pass `--open`.
-
-On a Mac you can also double-click `Hardware/SIMULATION/Run Turbojet Sim.command`.
+Then open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 
 ```bash
-python3 Hardware/SIMULATION/turbojet_sim.py --self-test
+./turbojet_sim --test
 ```
 
-Stop the panel with Ctrl+C.
+The earlier Python simulator is still available. Python 3.9 or newer. No extra packages.
+
+```bash
+python3 SIMULATION/turbojet_sim.py
+```
+
+On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`.
+
+```bash
+python3 SIMULATION/turbojet_sim.py --self-test
+```
+
+Stop either panel with Ctrl+C.
 
 ## Simulation
 
-![Simulator panel at 50% throttle](Hardware/SIMULATION/panel.png)
+The current panel is the C++ station model with Denver defaults, throttle starting at 0, five stator dials, afterburner ignition and throttle, and Beethoven No. 8 on startup. Browsers may block autoplay until a click.
 
-The shot is at 50% throttle with all five stators at 0°. The defaults are filled in, and the thrust figure is blank.
+Known limitation: 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.
 
-The simulation does not currently find a steady point for these defaults. The turbine nozzle guides end at a radius of 66 mm, the inner stream stays open, and shaft power does not balance, so thrust is withheld. This is unfinished and still needs a fix.
+The earlier Python panel shot is at 50% throttle with all five stators at 0°.
+
+![Earlier Python simulator panel at 50% throttle](SIMULATION/panel.png)
 
 ## Gallery
 
