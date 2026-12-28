@@ -1,0 +1,93 @@
+Afterburner TEB igniter injectors
+=================================
+
+Mechanical CAD concept only. Units: millimeters.
+Engine axis: Z. Exhaust flow: +Z. Y is up.
+Angles: 0 degrees = +X, positive toward +Y; -90 degrees is the bottom.
+Based on /workspace/fuel-system/afterburner-spraybars/.
+
+Stations and clocking
+---------------------
+- Two igniters, 180 degrees apart, centered at Z = 530.0 mm.
+- Igniter 1: -30 degrees, on the retained lower half of the cutaway.
+- Igniter 2: 150 degrees, on the upper half removed by the cutaway.
+- Each igniter is aligned downstream of a fuel spray bar and midway between
+  two inlet struts (15 degrees from each neighboring strut).
+- Spray-bar centerline: Z = 505.0 mm. Igniters are 25.0 mm downstream.
+- Inlet struts end at Z = 524.0 mm.
+- Perforated liner starts at Z = 590.0 mm, 60.0 mm downstream of the igniter axes.
+- Flameholder leading edge: Z = 605.0 mm, 75.0 mm downstream of the igniter axes.
+- Complete igniter units occupy Z = 517.5 to 542.5 mm.
+
+Igniter geometry
+----------------
+- External rounded rectangular flange: 26 mm circumferential by 25 mm axial.
+  Its underside is curved to seat on the casing outside radius of 96 mm.
+- Four M3 hex-bolt representations with washers per flange.
+  Flange clearance holes: 3.4 mm diameter.
+- Casing: one 6.6 mm diameter through-port per igniter for the 6.0 mm stem,
+  plus four 3.1 mm diameter blind bolt holes. The bolt holes stop inside the
+  4 mm casing wall; about 1.4 mm remains along each bolt axis.
+- External hex feed fitting with a hollow connection, extending to R = 117 mm.
+- Straight injector stem enters the duct and ends at R = 70.5 mm.
+  The straight stem can be inserted radially through the casing port.
+- Discharge outlet on the upstream side of the tip, centered at Z = 527.0 mm
+  and R = 73.0 mm. It points inward and upstream, 45 degrees from the inward
+  radial direction, toward the fuel spray.
+- Internal passage: 2.4 mm diameter, narrowing toward the outlet.
+
+Clearances
+----------
+- Igniters to fuel rail: 9.70 mm (both igniters).
+- Igniters to nearest inlet struts: 11.43 mm.
+- Lower igniter to bottom mounting foot: 37.80 mm.
+- Upper igniter to fuel inlet at -165 degrees: 67.37 mm.
+- Igniters to centerbody: 44.70 mm.
+- Igniters to flameholder: 63.55 mm.
+- Igniters to perforated liner: at least 47.5 mm (axial separation).
+- Flanges seat on the casing by design, with no overlapping volume.
+- Boolean checks found no overlapping volume between the igniters and the
+  modified casings, fuel rail, or other checked engine parts.
+- The fuel rail, perforated liner, and all engine parts other than the
+  afterburner casing are unchanged. Casing changes are limited to the new
+  igniter ports and blind bolt holes.
+
+Cutaway arrangement
+-------------------
+Two opposite igniters cannot both sit fully on the lower half. The cutaway
+assembly therefore shows the lower igniter, and the full version shows both.
+As in the previous spray-bar model, the full-hardware assembly uses the same
+lower-half engine cutaway. A supplementary complete 360-degree casing is
+included with ports for both igniters.
+
+This is a geometric concept. Threads are simplified, and seals, fastener
+strength, flow, and combustion have not been analyzed.
+
+Files
+-----
+hot_side_with_afterburner_fuel_rail_and_igniters.stl
+    Main cutaway assembly with the lower spray bars and lower igniter.
+afterburner_igniters_cutaway.stl
+    Lower igniter alone, in engine coordinates.
+hot_side_with_full_360_fuel_rail_and_igniters.stl
+    Engine cutaway with the complete 12-bar fuel rail and both igniters.
+afterburner_igniters_full_360.stl
+    Both igniters alone, in engine coordinates.
+afterburner_fuel_rail_and_igniters_full_360.stl
+    Complete fuel rail and both igniters, without the engine.
+07_afterburner_casing_with_fuel_and_igniter_ports.stl
+    Cutaway casing with ports for the lower spray bars and lower igniter.
+07_afterburner_casing_with_full_ring_and_igniter_ports.stl
+    Cutaway casing with ports for all 12 spray bars and the lower igniter.
+07_afterburner_casing_full_360_with_igniter_ports.stl
+    Supplementary complete casing with all 12 fuel ports and both igniter ports.
+
+renders/01_longitudinal_section.png
+renders/02_assembled_isometric.png
+renders/03_flange_closeup.png
+renders/04_clocking.png
+
+verification.json
+    Mesh, intersection, clearance, and preservation checks.
+build_igniters.py, render_igniters.py, zrender.py
+    Build and render scripts. Run with /tmp/tjenv/bin/python.

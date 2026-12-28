@@ -25,3 +25,7 @@ This package uses the media in Downloads from today. Files that were not in Down
 - 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.
 - After the fuel system is fixed, the next additions are air bleed-off and an auxiliary power unit.
 - The engine was split into stage folders so detailed work can stay inside the detail window. That split is in the open pull request, and it is not on the main page.
+
+## Later update
+
+The main page now shows the combined assembly, the fuel and ignition details, and the variable stator vane controls. The C++ simulator replaced the earlier Python simulator, which did not report thrust with its default inputs.
