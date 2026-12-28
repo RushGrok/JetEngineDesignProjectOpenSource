@@ -46,7 +46,7 @@ Python 3.9 or newer. No extra packages.
 python3 SIMULATION/turbojet_sim.py
 ```
 
-Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`.
+Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`, which builds and starts the C++ simulator.
 
 ```bash
 python3 SIMULATION/turbojet_sim.py --self-test
