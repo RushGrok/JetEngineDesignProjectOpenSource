@@ -14,7 +14,7 @@ The recording is the public-domain Musopen performance of Symphony No. 8 in F ma
 
 The [current combined assembly](Hardware/assembly/turbojet_complete_assembly_fixed.stl) includes the inlet diffuser, the compressor with its fuel system and igniters, the hot end with afterburner fuel and igniters, the outside-tube bypass casing, and the rotating bypass sleeve in the open position. This revision fixed the remaining overlaps between the stator control rings and the bypass tubes, between the main combustor igniters and the bypass tubes, and between the peace-sign fuel mount and the turbine shaft and front bearing hub.
 
-![CAD cutaway of the full Beethoven No. 8 engine](Hardware/cutaways/full_engine_cutaway.png)
+[Open the real STL of the current combined assembly](Hardware/assembly/turbojet_complete_assembly_fixed.stl)
 
 Six external bypass tubes carry air from after compressor stage 4 to the return after the last turbine rotor. Turning the rotating sleeve by 15° closes the bypass inlets.
 
@@ -23,9 +23,9 @@ Details are in the [assembly notes](Hardware/assembly/README.md).
 
 ## Full engine
 
-![Shaded cutaway of the full Beethoven No. 8 engine](Hardware/cutaways/full_engine_cutaway.png)
+[Open the real STL of the current combined assembly](Hardware/assembly/turbojet_complete_assembly_fixed.stl)
 
-The full engine, shown as a side cutaway from the inlet diffuser through the compressor, the combustor, the turbine, and the afterburner to the nozzle.
+The full engine is the current combined assembly STL, from the inlet diffuser through the compressor, the combustor, the turbine, and the afterburner to the nozzle. Open the STL link to view it in GitHub.
 
 ## Combustor side
 
