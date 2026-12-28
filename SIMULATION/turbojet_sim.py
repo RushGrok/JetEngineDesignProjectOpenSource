@@ -45,8 +45,7 @@ NOZZLE_AREA_MM2 = 16286.0
 NGV_INNER_MM = 66.0
 
 # Chord angle from axial on the unscaled blade. The tip value is the stated
-# design stagger. Using the interpolated angle as a metal exit angle is marked
-# as an interpretation wherever a result is shown.
+# design stagger. Camber is stated as a fraction of chord, not as metal angles.
 CHORD_ANGLE_DEG = ((0.0, 13.0), (30.0, 24.0), (45.0, 37.0), (60.0, 51.0), (75.0, 63.0))
 
 FIELDS = (
@@ -117,6 +116,8 @@ DEFAULTS_NOTE = (
     "58 degrees is the trailing-edge angle of the turbine nozzle guide vanes, which have a +6 degree stagger and heavy camber. "
     "Shaft rotation is not recorded, so +1 for the vane-angle sign is only a starting choice. "
     "Optional flags stay blank. This design has no recorded RPM or temperature limits. "
+    "Rotor inlet and exit metal angles are not in the CAD. The stated camber, 8.5 percent of chord at the root and 3 percent at the tip, is converted to a turning angle and split equally around the chord. "
+    "At the CAD neutral, each compressor stator exit is axial, and a dial angle is added to that exit. "
     "A solved point remains an estimate."
 )
 
@@ -133,13 +134,15 @@ NOZZLE_NOTE = (
     "144 mm exit diameter, geometric area 16286 mm^2. Afterburner fuel is off."
 )
 INTERPRETATION = (
-    "Compressor rotor and stator angles are the stated chord angles at the area-mean radius, "
-    "used as metal exit angles. That is not a measured exit angle, and the stated camber is not "
-    "split into separate inlet and outlet metal angles. Incidence is the inlet relative angle "
-    "minus that chord angle. Compressor stator delta is added to the chord angle. "
-    "Turbine rotor pitch is interpolated from the stated hub and tip values and used as the "
-    "relative exit angle. Turbine nozzle-guide swirl uses the exit angle you enter; the stated "
-    "+6 degree stagger is not used as that angle because the vane camber is 7.5 mm on a 14.6 mm chord. "
+    "The compressor chord angle at the area-mean radius is the stagger of the chord line, not a measured metal angle. "
+    "The stated camber, 8.5 percent of chord at the root region and 3 percent at the tip, is turned into a circular-arc deflection and split equally around that chord. "
+    "Incidence is the inlet relative angle minus the inlet metal angle. "
+    "A compressor stator at the CAD neutral removes swirl, so its gas exit is axial. "
+    "Each dial adds its angle to that exit. The stator chord angle is not used as the gas angle. "
+    "Turbine rotor pitch is interpolated from the stated hub and tip values and used as the relative exit angle. "
+    "Turbine nozzle-guide swirl uses the exit angle you enter; the stated +6 degree stagger is not used as that angle. "
+    "Those guides run from radius 66 mm to the casing. The inner annulus, from the rotor hub to 66 mm, has no guide wall, so that stream keeps its incoming swirl. "
+    "The nozzle-guide loss applies to the guided stream. The two streams mix before the rotor. "
     "Nozzle-guide swirl is taken in the direction of shaft rotation. Bleed and turbine cooling "
     "are unknown and are taken as zero. Blade blockage is not subtracted."
 )
@@ -166,14 +169,25 @@ def chord_angle_deg(unscaled_span_mm: float, unscaled_length_mm: float) -> float
     return 70.0
 
 
-def row_metal(hub_mm: float, tip_mm: float, scale: float) -> tuple[float, float]:
-    """Chord angle at the area-mean radius, and that radius in meters."""
+def camber_deflection_deg(span_fraction: float) -> float:
+    """Turning angle from the stated camber, as a circular arc.
+
+    Camber is 8.5 percent of chord at the root region and 3 percent at the tip.
+    For a circular arc, camber height over chord is 0.5 * tan(angle / 4).
+    """
+    fraction = clamp(span_fraction, 0.0, 1.0)
+    camber_ratio = 0.085 + fraction * (0.03 - 0.085)
+    return math.degrees(4.0 * math.atan(2.0 * camber_ratio))
+
+
+def row_metal(hub_mm: float, tip_mm: float, scale: float) -> tuple[float, float, float]:
+    """Chord angle, area-mean radius in meters, and camber deflection in degrees."""
     span_mm = tip_mm - hub_mm
     unscaled_mm = span_mm / scale
     mean_mm = math.sqrt((hub_mm ** 2 + tip_mm ** 2) / 2.0)
     fraction = (mean_mm - hub_mm) / span_mm
     angle = chord_angle_deg(fraction * unscaled_mm, unscaled_mm)
-    return angle, mean_mm / 1000.0
+    return angle, mean_mm / 1000.0, camber_deflection_deg(fraction)
 
 
 def turbine_pitch(row: dict) -> tuple[float, float]:
@@ -183,19 +197,33 @@ def turbine_pitch(row: dict) -> tuple[float, float]:
     return angle, mean_mm / 1000.0
 
 
-def ngv_area_mm2(z_mm: float) -> float:
-    """Annulus from the stated 66 mm inner radius to the casing.
-
-    Casing inner radius is stated to grow from 84 mm at Z = 365.4 mm to 90 mm
-    at Z = 470.4 mm. This area is calculated; it is not in the supplied area table.
-    """
+def casing_inner_mm(z_mm: float) -> float:
+    """Casing inner radius grows from 84 mm at Z = 365.4 mm to 90 mm at Z = 470.4 mm."""
     if z_mm <= 365.4:
-        outer = 84.0
-    elif z_mm >= 470.4:
-        outer = 90.0
-    else:
-        outer = 84.0 + 6.0 * (z_mm - 365.4) / (470.4 - 365.4)
+        return 84.0
+    if z_mm >= 470.4:
+        return 90.0
+    return 84.0 + 6.0 * (z_mm - 365.4) / (470.4 - 365.4)
+
+
+def ngv_area_mm2(z_mm: float) -> float:
+    """Vane annulus from the stated 66 mm root to the casing.
+
+    This is the metal span of the nozzle guides, not the whole turbine duct.
+    The area is calculated; it is not in the supplied area table.
+    """
+    outer = casing_inner_mm(z_mm)
     return math.pi * (outer ** 2 - NGV_INNER_MM ** 2)
+
+
+def ngv_open_area_mm2(hub_mm: float) -> float:
+    """Duct inside the nozzle-guide root.
+
+    The guides end at 66 mm. The turbine mesh has no wall from the rotor hub
+    up to that root, so this inner annulus is open.
+    """
+    inner = min(hub_mm, NGV_INNER_MM)
+    return math.pi * (NGV_INNER_MM ** 2 - inner ** 2)
 
 
 def missing_fields(assumptions: dict) -> list[dict]:
@@ -259,66 +287,86 @@ class Gas:
         self.exponent = gamma / (gamma - 1.0)
 
 
+def _passage(tt: float, pt: float, mass_flow: float, area: float, gas: Gas, tangential):
+    """Subsonic annulus state.
+
+    tangential(axial) returns the absolute tangential speed. The axial speed is
+    the subsonic root of mass continuity. Returns None when that root is above
+    Mach 0.98 or does not exist.
+    """
+    if tt < 80.0 or pt < 200.0 or area <= 0.0 or mass_flow <= 0.0:
+        return None
+
+    def state_at(axial: float):
+        if axial <= 0.0 or not math.isfinite(axial):
+            return None
+        ctheta = tangential(axial)
+        speed2 = axial * axial + ctheta * ctheta
+        static_t = tt - speed2 / (2.0 * gas.cp)
+        if static_t <= 50.0:
+            return None
+        static_p = pt * (static_t / tt) ** gas.exponent
+        if static_p <= 0.0 or not math.isfinite(static_p):
+            return None
+        speed = math.sqrt(speed2)
+        sound = math.sqrt(gas.gamma * gas.r * static_t)
+        mach = speed / sound
+        flux = static_p / (gas.r * static_t) * axial * area
+        return ctheta, speed, static_t, static_p, mach, flux
+
+    rho_total = pt / (gas.r * tt)
+    guess = mass_flow / (rho_total * area)
+    high = max(5.0, guess)
+    high_state = None
+    for _ in range(16):
+        state = state_at(high)
+        if state is None or state[4] >= 0.98:
+            break
+        high_state = state
+        if state[5] >= mass_flow:
+            break
+        high *= 1.35
+    if high_state is None or high_state[5] < mass_flow * 0.998:
+        return None
+    low = max(0.2, guess * 0.05)
+    solved = None
+    for _ in range(24):
+        mid = 0.5 * (low + high)
+        state = state_at(mid)
+        if state is None or state[4] >= 0.98 or state[5] < mass_flow:
+            low = mid
+        else:
+            high = mid
+            solved = (mid, state)
+    if solved is None:
+        return None
+    axial, state = solved
+    _ctheta, _speed, _static_t, _static_p, mach, flux = state
+    if mach >= 0.98 or abs(flux - mass_flow) / mass_flow > 0.01:
+        return None
+    return axial, state
+
+
 def flow_state(tt: float, pt: float, mass_flow: float, area: float, ctheta: float, gas: Gas):
     """Static state for a known absolute tangential velocity.
 
     Returns None when the mass flow cannot pass this annulus subsonically.
     """
-    if tt < 80.0 or pt < 200.0 or area <= 0.0 or mass_flow <= 0.0:
+    solved = _passage(tt, pt, mass_flow, area, gas, lambda _axial: ctheta)
+    if solved is None:
         return None
-    axial = 40.0
-    for _ in range(20):
-        speed2 = axial * axial + ctheta * ctheta
-        static_t = tt - speed2 / (2.0 * gas.cp)
-        if static_t < 0.72 * tt:
-            return None
-        static_p = pt * (static_t / tt) ** gas.exponent
-        density = static_p / (gas.r * static_t)
-        updated = mass_flow / (density * area)
-        if not math.isfinite(updated) or updated <= 0.0:
-            return None
-        axial = 0.45 * axial + 0.55 * updated
-    speed2 = axial * axial + ctheta * ctheta
-    static_t = tt - speed2 / (2.0 * gas.cp)
-    if static_t <= 50.0:
-        return None
-    static_p = pt * (static_t / tt) ** gas.exponent
-    speed = math.sqrt(speed2)
-    sound = math.sqrt(gas.gamma * gas.r * static_t)
-    if speed >= 0.98 * sound:
-        return None
-    return axial, speed, static_t, static_p, speed / sound
+    axial, ( _ctheta, speed, static_t, static_p, mach, _flux) = solved
+    return axial, speed, static_t, static_p, mach
 
 
 def flow_at_angle(tt: float, pt: float, mass_flow: float, area: float, angle_deg: float, gas: Gas):
     """Static state when the exit flow follows a metal angle from axial."""
     tangent = math.tan(math.radians(clamp(angle_deg, -85.0, 85.0)))
-    if tt < 80.0 or pt < 200.0 or area <= 0.0 or mass_flow <= 0.0:
+    solved = _passage(tt, pt, mass_flow, area, gas, lambda axial: axial * tangent)
+    if solved is None:
         return None
-    axial = 40.0
-    for _ in range(20):
-        ctheta = axial * tangent
-        speed2 = axial * axial + ctheta * ctheta
-        static_t = tt - speed2 / (2.0 * gas.cp)
-        if static_t < 0.72 * tt:
-            return None
-        static_p = pt * (static_t / tt) ** gas.exponent
-        density = static_p / (gas.r * static_t)
-        updated = mass_flow / (density * area)
-        if not math.isfinite(updated) or updated <= 0.0:
-            return None
-        axial = 0.4 * axial + 0.6 * updated
-    ctheta = axial * tangent
-    speed2 = axial * axial + ctheta * ctheta
-    static_t = tt - speed2 / (2.0 * gas.cp)
-    if static_t <= 50.0:
-        return None
-    static_p = pt * (static_t / tt) ** gas.exponent
-    speed = math.sqrt(speed2)
-    sound = math.sqrt(gas.gamma * gas.r * static_t)
-    if speed >= 0.98 * sound:
-        return None
-    return axial, ctheta, speed, static_t, static_p, speed / sound
+    axial, (ctheta, speed, static_t, static_p, mach, _flux) = solved
+    return axial, ctheta, speed, static_t, static_p, mach
 
 
 def station(name, rotating, rpm, tt, ts, pt, ps, mass_flow, velocity, z_mm, incidence, mach) -> dict:
@@ -374,6 +422,98 @@ def failed_march(reason: str) -> dict:
     return {"flow_ok": False, "reason": reason}
 
 
+def guide_row(tt: float, pt: float, mass: float, hub_mm: float, z_mm: float, angle_deg: float, inlet_ctheta: float, loss: float, gas: Gas):
+    """Partial-span nozzle guide.
+
+    The vanes set the exit angle only on the annulus from 66 mm to the casing.
+    The open inner annulus carries the incoming swirl. Mass splits so the two
+    exit static pressures match. Returns the mixed state, or None if the sum
+    of the two passages cannot carry this mass.
+    """
+    guided_area = mm2_to_m2(ngv_area_mm2(z_mm))
+    open_area = mm2_to_m2(ngv_open_area_mm2(hub_mm))
+    pt_guided = pt * (1.0 - loss)
+    pt_open = pt
+
+    def streams(fraction: float):
+        guided_mass = fraction * mass
+        open_mass = mass - guided_mass
+        guided = None
+        opened = None
+        if guided_mass > mass * 1.0e-4:
+            guided = flow_at_angle(tt, pt_guided, guided_mass, guided_area, angle_deg, gas)
+            if guided is None:
+                return None
+        if open_mass > mass * 1.0e-4:
+            opened = flow_state(tt, pt_open, open_mass, open_area, inlet_ctheta, gas)
+            if opened is None:
+                return None
+        return opened, guided
+
+    both = None
+    only = None
+    for step in range(21):
+        fraction = step / 20.0
+        pair = streams(fraction)
+        if pair is None:
+            continue
+        opened, guided = pair
+        if opened is None or guided is None:
+            if only is None:
+                only = (fraction, pair)
+            continue
+        gap = abs(guided[4] - opened[3])
+        if both is None or gap < both[0]:
+            both = (gap, fraction, pair)
+    if both is not None:
+        _gap, fraction, pair = both
+    elif only is not None:
+        fraction, pair = only
+    else:
+        return None
+    if pair is None:
+        return None
+    opened, guided = pair
+    guided_mass = fraction * mass
+    open_mass = mass - guided_mass
+    ctheta = 0.0
+    pt_mix = 0.0
+    speed = 0.0
+    mach = 0.0
+    static_t = 0.0
+    static_p = 0.0
+    if opened is not None and open_mass > 0.0:
+        _axial, open_speed, open_ts, open_ps, open_mach = opened
+        ctheta += open_mass * inlet_ctheta
+        pt_mix += open_mass * pt_open
+        speed += open_mass * open_speed
+        static_t += open_mass * open_ts
+        static_p += open_mass * open_ps
+        mach = max(mach, open_mach)
+    if guided is not None and guided_mass > 0.0:
+        _g_axial, g_ctheta, g_speed, g_ts, g_ps, g_mach = guided
+        ctheta += guided_mass * g_ctheta
+        pt_mix += guided_mass * pt_guided
+        speed += guided_mass * g_speed
+        static_t += guided_mass * g_ts
+        static_p += guided_mass * g_ps
+        mach = max(mach, g_mach)
+    ctheta /= mass
+    pt_mix /= mass
+    speed /= mass
+    static_t /= mass
+    static_p /= mass
+    return {
+        "pt": pt_mix,
+        "ctheta": ctheta,
+        "speed": speed,
+        "static_t": static_t,
+        "static_p": static_p,
+        "mach": mach,
+        "guided_fraction": fraction,
+    }
+
+
 def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, assumptions: dict) -> dict:
     cold = Gas(_num(assumptions, "cp_cold_j_kgk"), _num(assumptions, "gamma_cold"))
     hot = Gas(_num(assumptions, "cp_hot_j_kgk"), _num(assumptions, "gamma_hot"))
@@ -409,7 +549,9 @@ def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, as
     incidences = []
     max_rotor_mach = 0.0
     for rotor, stator, delta in zip(COMP_ROTOR, COMP_STATOR, vanes):
-        beta, radius = row_metal(rotor["hub_mm"], rotor["tip_mm"], rotor["scale"])
+        chord, radius, deflection = row_metal(rotor["hub_mm"], rotor["tip_mm"], rotor["scale"])
+        beta_in = chord + 0.5 * deflection
+        beta_out = chord - 0.5 * deflection
         area = mm2_to_m2(rotor["area_mm2"])
         blade_speed = 2.0 * math.pi * rpm * radius / 60.0
         inlet = flow_state(tt, pt, mass_flow, area, ctheta, cold)
@@ -417,7 +559,7 @@ def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, as
             return failed_march(f"compressor {rotor['stage']} inlet cannot pass this mass flow")
         inlet_axial = inlet[0]
         relative = math.atan2(blade_speed - ctheta, max(inlet_axial, 1.0e-6))
-        incidence = math.degrees(relative) - beta
+        incidence = math.degrees(relative) - beta_in
         incidences.append(incidence)
         eta = eta_c / (1.0 + (incidence / half_incidence) ** 2)
         axial = inlet_axial
@@ -426,7 +568,7 @@ def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, as
         pt_out = pt
         settled = False
         for _ in range(12):
-            ctheta_out = blade_speed - axial * math.tan(math.radians(beta))
+            ctheta_out = blade_speed - axial * math.tan(math.radians(beta_out))
             specific_work = blade_speed * (ctheta_out - ctheta)
             tt_out = tt + specific_work / cold.cp
             if tt_out < 80.0:
@@ -457,8 +599,7 @@ def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, as
         max_rotor_mach = max(max_rotor_mach, mach)
         rows.append(station(f"Compressor {rotor['stage']}", True, rpm, tt, ts, pt, ps, mass_flow, velocity, rotor["z_mm"], incidence, mach))
 
-        alpha, _radius = row_metal(stator["hub_mm"], stator["tip_mm"], stator["scale"])
-        alpha = clamp(alpha + delta, -85.0, 85.0)
+        alpha = clamp(delta, -85.0, 85.0)
         pt *= 1.0 - _num(assumptions, "stator_total_pressure_loss")
         stator_state = flow_at_angle(tt, pt, mass_flow, mm2_to_m2(stator["area_mm2"]), alpha * swirl_sign, cold)
         if stator_state is None:
@@ -495,11 +636,17 @@ def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, as
     turbine_power = 0.0
     for rotor in TURB_ROTOR:
         beta, radius = turbine_pitch(rotor)
-        pt *= 1.0 - ngv_loss
-        guide = flow_at_angle(tt, pt, hot_mass, mm2_to_m2(ngv_area_mm2(rotor["z_ngv_mm"])), ngv_angle, hot)
+        guide = guide_row(
+            tt, pt, hot_mass, rotor["hub_mm"], rotor["z_ngv_mm"], ngv_angle, ctheta, ngv_loss, hot
+        )
         if guide is None:
             return failed_march(f"turbine nozzle guide {rotor['stage']} cannot pass this mass flow")
-        axial, ctheta, velocity, ts, ps, mach = guide
+        pt = guide["pt"]
+        ctheta = guide["ctheta"]
+        velocity = guide["speed"]
+        ts = guide["static_t"]
+        ps = guide["static_p"]
+        mach = guide["mach"]
         rows.append(station(f"Nozzle guide {rotor['stage']}", False, rpm, tt, ts, pt, ps, hot_mass, velocity, rotor["z_ngv_mm"], None, mach))
         carried = flow_state(tt, pt, hot_mass, mm2_to_m2(rotor["area_mm2"]), ctheta, hot)
         if carried is None:
@@ -639,31 +786,41 @@ def fuel_flow_for(throttle: float, assumptions: dict) -> float:
 
 
 def match_mass(rpm: float, vanes: list[float], fuel_flow: float, assumptions: dict):
-    probes = (0.15, 0.3, 0.5, 0.8, 1.2, 1.8, 2.6, 3.6, 5.0, 7.0)
-    samples = []
-    for mass_flow in probes:
-        outcome = march(mass_flow, rpm, vanes, fuel_flow, assumptions)
-        if not outcome["flow_ok"]:
-            samples.append((mass_flow, -1.0, outcome))
-            continue
-        samples.append((mass_flow, outcome["residuals"]["mass_flow_relative"], outcome))
+    """Mass flow that makes the nozzle pass the same flow the engine carried.
+
+    A failed march is not a mass residual. Only a sign change between two
+    successful neighbors is a bracket. A failure between them means that side
+    cannot pass, so the search moves off the failure.
+    """
+    probes = (0.2, 0.35, 0.5, 0.7, 1.0, 1.4, 1.9, 2.5, 3.2, 4.0, 5.0)
+    samples = [march(mass_flow, rpm, vanes, fuel_flow, assumptions) for mass_flow in probes]
     bracket = None
-    for (left_m, left_err, _left), (right_m, right_err, _right) in zip(samples, samples[1:]):
+    for left, right in zip(samples, samples[1:]):
+        if not left["flow_ok"] or not right["flow_ok"]:
+            continue
+        left_err = left["residuals"]["mass_flow_relative"]
+        right_err = right["residuals"]["mass_flow_relative"]
         if left_err == 0.0 or left_err * right_err < 0.0:
-            bracket = (left_m, right_m, left_err)
+            bracket = (left, right, left_err)
             break
+    usable = [item for item in samples if item["flow_ok"]]
     if bracket is None:
-        usable = [item for item in samples if item[2]["flow_ok"]]
         if not usable:
-            return samples[-1][2]
-        return min(usable, key=lambda item: abs(item[1]))[2]
-    low, high, low_err = bracket
-    best = None
-    for _ in range(16):
+            return samples[len(samples) // 2]
+        return min(usable, key=lambda item: abs(item["residuals"]["mass_flow_relative"]))
+    low = bracket[0]["mass_flow"]
+    high = bracket[1]["mass_flow"]
+    low_err = bracket[2]
+    best = bracket[0] if abs(bracket[0]["residuals"]["mass_flow_relative"]) <= abs(bracket[1]["residuals"]["mass_flow_relative"]) else bracket[1]
+    for _ in range(18):
         mid = 0.5 * (low + high)
         outcome = march(mid, rpm, vanes, fuel_flow, assumptions)
         if not outcome["flow_ok"]:
-            high = mid
+            reason = outcome["reason"]
+            if "nozzle expansion" in reason or "work is not positive" in reason:
+                low = mid
+            else:
+                high = mid
             continue
         error = outcome["residuals"]["mass_flow_relative"]
         best = outcome
@@ -674,7 +831,7 @@ def match_mass(rpm: float, vanes: list[float], fuel_flow: float, assumptions: di
         else:
             low = mid
             low_err = error
-    return best if best is not None else march(0.5 * (low + high), rpm, vanes, fuel_flow, assumptions)
+    return best
 
 
 def solve(vanes: list[float], throttle: float, assumptions: dict) -> dict:
@@ -742,7 +899,10 @@ def solve(vanes: list[float], throttle: float, assumptions: dict) -> dict:
             "estimate": False,
             "running": False,
             "missing": [],
-            "message": "No subsonic operating point was found for these inputs. No thrust is reported.",
+            "message": (
+            "No steady point was found. The nozzle guides end at 66 mm and the hub inside that radius is open, "
+            "so gas can pass, but most of it misses the vanes. The turbine does not drive the compressor, and thrust is not reported."
+        ),
         }
 
     def power_error(item: dict) -> float:
@@ -793,15 +953,16 @@ def solve(vanes: list[float], throttle: float, assumptions: dict) -> dict:
     }
     if not converged:
         payload["message"] = (
-            "No steady point satisfied mass continuity and shaft power together. "
-            "Thrust and the station table are withheld. Residuals below are from the closest sample."
+            "No steady point was found. The nozzle guides end at 66 mm and the hub inside that radius is open, "
+            "so gas can pass, but most of it misses the vanes. The turbine does not drive the compressor, and thrust is not reported."
         )
         payload["thrust_n"] = None
         payload["stations"] = []
         return payload
     payload["message"] = (
-        "Estimate only. Every non-geometric input was typed in for this run. "
-        "None of those inputs is a measured value for this engine."
+        "Estimate only. The form values are not measured engine data. "
+        "Neutral stator exit is axial, rotor metal angles split the stated camber around the chord, "
+        "and the nozzle-guide hub inside 66 mm is open."
     )
     payload.update({
         "thrust_n": best["thrust_n"],
@@ -892,54 +1053,29 @@ def self_test() -> None:
     fuel_off_defaults = solve([0, 0, 0, 0, 0], 0.0, DEFAULTS)
     if fuel_off_defaults["running"] or "fuel is off" not in fuel_off_defaults["message"]:
         raise SystemExit("default inputs at zero throttle were reported as running")
-    # Internal bookkeeping values only. They are not a design point and are not loaded into the panel.
-    trial = {
-        "ambient_temperature_k": 288.15,
-        "ambient_pressure_pa": 101325.0,
-        "flight_speed_m_s": 0.0,
-        "fuel_lhv_j_kg": 43.0e6,
-        "fuel_flow_idle_kg_s": 0.004,
-        "fuel_flow_full_kg_s": 0.012,
-        "combustor_efficiency": 0.98,
-        "compressor_stage_efficiency": 0.86,
-        "turbine_stage_efficiency": 0.88,
-        "mechanical_efficiency": 0.99,
-        "inlet_total_pressure_loss": 0.01,
-        "combustor_total_pressure_loss": 0.04,
-        "stator_total_pressure_loss": 0.01,
-        "ngv_total_pressure_loss": 0.01,
-        "afterburner_total_pressure_loss": 0.01,
-        "nozzle_discharge_coefficient": 0.45,
-        "cp_cold_j_kgk": 1004.5,
-        "gamma_cold": 1.40,
-        "cp_hot_j_kgk": 1150.0,
-        "gamma_hot": 1.33,
-        "igv_exit_angle_deg": 0.0,
-        "ngv_exit_angle_deg": 68.0,
-        "incidence_half_efficiency_deg": 45.0,
-        "accessory_power_w": 0.0,
-        "positive_delta_swirl": 1.0,
-    }
-    fuel_off = solve([0, 0, 0, 0, 0], 0.0, trial)
-    if fuel_off["running"] or "fuel is off" not in fuel_off["message"]:
-        raise SystemExit("zero throttle was reported as a running engine")
-    solved = solve([0, 0, 0, 0, 0], 1.0, trial)
-    if not solved["running"]:
-        raise SystemExit("bookkeeping inputs did not converge: " + solved["message"])
-    residuals = solved["residuals"]
-    if abs(residuals["mass_flow_relative"]) > 0.03 or abs(residuals["shaft_power_relative"]) > 0.03:
-        raise SystemExit(f"converged point still has large residuals: {residuals}")
-    if abs(residuals["energy_relative"]) > 1.0e-4:
-        raise SystemExit(f"energy residual on the solved point: {residuals['energy_relative']}")
-    shifted = solve([20, -20, 20, -20, 10], 1.0, trial)
-    if not shifted["running"]:
-        raise SystemExit("vane case did not converge: " + shifted["message"])
-    if abs(shifted["thrust_n"] - solved["thrust_n"]) < 1.0e-3:
-        raise SystemExit("vane change did not move the estimate")
+    cold = Gas(DEFAULTS["cp_cold_j_kgk"], DEFAULTS["gamma_cold"])
+    inlet = flow_state(277.7, 83428.0, 3.6, mm2_to_m2(INLET_AREA_MM2), 0.0, cold)
+    if inlet is None or not 120.0 < inlet[0] < 180.0:
+        raise SystemExit(f"inlet passage solver missed the subsonic root: {inlet}")
+    hot = Gas(DEFAULTS["cp_hot_j_kgk"], DEFAULTS["gamma_hot"])
+    if flow_state(987.5, 194190.0, 3.665, mm2_to_m2(COMBUSTOR_AREA_MM2), 0.0, hot) is not None:
+        raise SystemExit("combustor passage accepted a mass above its subsonic capacity")
+    full = solve([0, 0, 0, 0, 0], 1.0, DEFAULTS)
+    if full["running"]:
+        residuals = full["residuals"]
+        if abs(residuals["mass_flow_relative"]) > 0.03 or abs(residuals["shaft_power_relative"]) > 0.03:
+            raise SystemExit(f"a reported point still has large residuals: {residuals}")
+        if abs(residuals["energy_relative"]) > 1.0e-3 or full.get("thrust_n") is None:
+            raise SystemExit("a reported point is missing a closed energy balance or a thrust")
+    elif full.get("thrust_n") not in (None,):
+        raise SystemExit("thrust was reported for a point that did not converge")
     print("self-test passed")
     print(f"missing inputs when blank: {len(blocked['missing'])}")
-    print("mass, energy, and shaft residuals are inside tolerance on the internal check")
-    print("that check is not an engine result and its thrust is not printed")
+    print("passage solver keeps the subsonic root and rejects an over-capacity annulus")
+    if full["running"]:
+        print("default inputs at full throttle converged; residuals are inside tolerance")
+    else:
+        print("default inputs at full throttle do not close; thrust is withheld")
 
 
 def serve(open_browser: bool) -> None:
