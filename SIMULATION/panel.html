@@ -134,6 +134,7 @@
   .startup-step { margin:8px 0 0; font-size:12px; color:#065f46; min-height:2.4em; }
   .nozzle-panel { background:#f8fafc; border-color:#64748b; }
   .nozzle-panel h2, .nozzle-panel .control-heading strong { color:#1e293b; }
+  .nozzle-panel .control-heading strong { font-size:20px; white-space:nowrap; }
   #nozzle { accent-color:#334155; }
   .nozzle-mode { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #94a3b8; color:#334155; }
   .nozzle-mode.manual { background:#e2e8f0; border-color:#334155; }
@@ -232,7 +233,7 @@
         <div class="control-heading"><h2><label for="nozzle">Nozzle throat area</label></h2><strong id="nozzle-val">13685 mm²</strong></div>
         <p class="control-help">Automatic dry and afterburner areas stay in charge until this slider is moved. Manual mode overrides the solver area.</p>
         <div class="ab-slider-label"><span>Throat area</span><span class="nozzle-mode" id="nozzle-mode">AUTO</span></div>
-        <input id="nozzle" type="range" min="8000" max="22000" step="25" value="13685" aria-label="Nozzle throat area in square millimeters">
+        <input id="nozzle" type="range" min="8000" max="22000" step="1" value="13685" aria-label="Nozzle throat area in square millimeters">
         <div class="ticks"><span>8000</span><span>13685 dry</span><span>19113 AB</span><span>22000</span></div>
         <button id="nozzle-auto" type="button">Use automatic nozzle</button>
       </div>
