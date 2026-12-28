@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Single-spool turbojet with variable stator vanes.
+"""Five-stage variable-vane turbojet station model.
 
-Real-time Brayton station model for a desktop instrument panel.
-It is an educational simulation, not a certified engine deck.
-
-    python3 turbojet_sim.py
-    python3 turbojet_sim.py --self-test
+Geometry comes from the written specification. The /workspace CAD paths are not
+on this machine, so the STL was not remeasured. Performance is not reported
+until the unknown fuel, gas, loss, and angle inputs are supplied. A solved
+point is an estimate under those inputs, not a measured engine result.
 """
 
 from __future__ import annotations
@@ -13,44 +12,93 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import sys
 import threading
-import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-# ISA sea-level inlet. One spool, four compressor stages, two turbine stages.
-T_AMB = 288.15
-P_AMB = 101_325.0
-GAMMA_C = 1.40
-GAMMA_H = 1.33
-CP_C = 1004.5
-CP_H = 1150.0
-LHV = 43.0e6
-ETA_B = 0.98
-ETA_M = 0.99
-N_DESIGN = 12_500.0
-MDOT_DESIGN = 22.0
-PR_DESIGN = (1.78, 1.70, 1.60, 1.50)
-T4_MIN = 860.0
-T4_MAX = 1_320.0
-TIT_LIMIT = 1_380.0
-VANE_MIN = -10.0
-VANE_MAX = 45.0
+# Annular areas below are the values stated in the specification, mm^2.
+# They do not subtract blade blockage.
+COMP_ROTOR = (
+    {"stage": 1, "z_mm": 47.4, "hub_mm": 26.0, "tip_mm": 95.0, "area_mm2": 26229.0, "scale": 0.868},
+    {"stage": 2, "z_mm": 105.4, "hub_mm": 30.0, "tip_mm": 92.0, "area_mm2": 23763.0, "scale": 0.7859},
+    {"stage": 3, "z_mm": 163.4, "hub_mm": 34.0, "tip_mm": 89.0, "area_mm2": 21253.0, "scale": 0.7038},
+    {"stage": 4, "z_mm": 221.4, "hub_mm": 38.0, "tip_mm": 86.0, "area_mm2": 18699.0, "scale": 0.6217},
+    {"stage": 5, "z_mm": 279.4, "hub_mm": 42.0, "tip_mm": 83.0, "area_mm2": 16101.0, "scale": 0.5396},
+)
+COMP_STATOR = (
+    {"stage": 1, "z_mm": 61.8, "hub_mm": 43.2, "tip_mm": 94.0, "area_mm2": 21950.0, "scale": 0.5959},
+    {"stage": 2, "z_mm": 119.8, "hub_mm": 43.2, "tip_mm": 91.0, "area_mm2": 20206.0, "scale": 0.5607},
+    {"stage": 3, "z_mm": 177.8, "hub_mm": 43.2, "tip_mm": 88.0, "area_mm2": 18520.0, "scale": 0.5255},
+    {"stage": 4, "z_mm": 235.8, "hub_mm": 43.2, "tip_mm": 85.0, "area_mm2": 16889.0, "scale": 0.4903},
+    {"stage": 5, "z_mm": 293.8, "hub_mm": 43.2, "tip_mm": 83.5, "area_mm2": 16095.0, "scale": 0.4727},
+)
+TURB_ROTOR = (
+    {"stage": 1, "z_mm": 398.4, "z_ngv_mm": 382.4, "hub_mm": 42.0, "tip_mm": 83.0, "area_mm2": 16101.0, "pitch_hub": 25.0, "pitch_tip": 55.0},
+    {"stage": 2, "z_mm": 430.4, "z_ngv_mm": 414.4, "hub_mm": 38.0, "tip_mm": 86.0, "area_mm2": 18699.0, "pitch_hub": 20.0, "pitch_tip": 48.0},
+    {"stage": 3, "z_mm": 462.4, "z_ngv_mm": 446.4, "hub_mm": 34.0, "tip_mm": 89.0, "area_mm2": 21253.0, "pitch_hub": 15.0, "pitch_tip": 41.0},
+)
+# Inlet annulus from the stated 192 mm inner diameter and 64 mm spinner.
+INLET_AREA_MM2 = math.pi * (96.0 ** 2 - 32.0 ** 2)
+COMBUSTOR_AREA_MM2 = 11404.0
+NOZZLE_AREA_MM2 = 16286.0
+NGV_INNER_MM = 66.0
 
-STAGE_NAMES = ("Comp 1", "Comp 2", "Comp 3", "Comp 4")
-DIAL_NAMES = ("IGV", "Stator 1", "Stator 2", "Stator 3")
-STATION_ORDER = (
-    "Inlet",
-    "Comp 1",
-    "Comp 2",
-    "Comp 3",
-    "Comp 4",
-    "Burner",
-    "Turb 1",
-    "Turb 2",
-    "Nozzle",
+# Chord angle from axial on the unscaled blade. The tip value is the stated
+# design stagger. Using the interpolated angle as a metal exit angle is marked
+# as an interpretation wherever a result is shown.
+CHORD_ANGLE_DEG = ((0.0, 13.0), (30.0, 24.0), (45.0, 37.0), (60.0, 51.0), (75.0, 63.0))
+
+FIELDS = (
+    ("ambient_temperature_k", "Ambient temperature", "K"),
+    ("ambient_pressure_pa", "Ambient pressure", "Pa"),
+    ("flight_speed_m_s", "Flight speed", "m/s"),
+    ("fuel_lhv_j_kg", "Fuel lower heating value", "J/kg"),
+    ("fuel_flow_idle_kg_s", "Main fuel flow approached just above 0% throttle", "kg/s"),
+    ("fuel_flow_full_kg_s", "Main fuel flow at 100% throttle", "kg/s"),
+    ("combustor_efficiency", "Combustor efficiency", "0 to 1"),
+    ("compressor_stage_efficiency", "Compressor efficiency in the stated pressure relation", "0 to 1"),
+    ("turbine_stage_efficiency", "Turbine total-to-total efficiency", "0 to 1"),
+    ("mechanical_efficiency", "Shaft mechanical efficiency", "0 to 1"),
+    ("inlet_total_pressure_loss", "Inlet total-pressure loss fraction", "0 to 1"),
+    ("combustor_total_pressure_loss", "Combustor total-pressure loss fraction", "0 to 1"),
+    ("stator_total_pressure_loss", "Each compressor-stator total-pressure loss fraction", "0 to 1"),
+    ("ngv_total_pressure_loss", "Each turbine nozzle-guide total-pressure loss fraction", "0 to 1"),
+    ("afterburner_total_pressure_loss", "Afterburner total-pressure loss fraction with fuel off", "0 to 1"),
+    ("nozzle_discharge_coefficient", "Nozzle discharge coefficient", "0 to 1"),
+    ("cp_cold_j_kgk", "Compressor-air specific heat", "J/kg/K"),
+    ("gamma_cold", "Compressor-air gamma", "-"),
+    ("cp_hot_j_kgk", "Turbine-gas specific heat", "J/kg/K"),
+    ("gamma_hot", "Turbine-gas gamma", "-"),
+    ("igv_exit_angle_deg", "Fixed inlet-guide exit angle from axial", "deg"),
+    ("ngv_exit_angle_deg", "Turbine nozzle-guide gas exit angle from axial", "deg"),
+    ("incidence_half_efficiency_deg", "Rotor incidence at which compressor efficiency is halved", "deg"),
+    ("accessory_power_w", "Accessory power taken from the shaft", "W"),
+    ("positive_delta_swirl", "Sign of +vane angle: +1 adds swirl with rotation, -1 against", "+1 or -1"),
+)
+
+LIMITS = (
+    ("limit_max_rpm", "Maximum shaft speed, if you want an overspeed flag", "rpm"),
+    ("limit_max_turbine_inlet_k", "Maximum turbine inlet temperature, if you want an overtemperature flag", "K"),
+    ("limit_max_compressor_exit_k", "Maximum compressor exit temperature, if you want an overtemperature flag", "K"),
+    ("limit_stall_incidence_deg", "Incidence magnitude that counts as stall", "deg"),
+    ("limit_min_fuel_air", "Fuel-air ratio below which to flag flameout", "-"),
+)
+
+NOZZLE_NOTE = (
+    "Nozzle held at the open position in the final assembly: petal inner radius 72 mm, "
+    "144 mm exit diameter, geometric area 16286 mm^2. Afterburner fuel is off."
+)
+INTERPRETATION = (
+    "Compressor rotor and stator angles are the stated chord angles at the area-mean radius, "
+    "used as metal exit angles. That is not a measured exit angle, and the stated camber is not "
+    "split into separate inlet and outlet metal angles. Incidence is the inlet relative angle "
+    "minus that chord angle. Compressor stator delta is added to the chord angle. "
+    "Turbine rotor pitch is interpolated from the stated hub and tip values and used as the "
+    "relative exit angle. Turbine nozzle-guide swirl uses the exit angle you enter; the stated "
+    "+6 degree stagger is not used as that angle because the vane camber is 7.5 mm on a 14.6 mm chord. "
+    "Nozzle-guide swirl is taken in the direction of shaft rotation. Bleed and turbine cooling "
+    "are unknown and are taken as zero. Blade blockage is not subtracted."
 )
 
 
@@ -58,265 +106,801 @@ def clamp(value: float, low: float, high: float) -> float:
     return low if value < low else high if value > high else value
 
 
-class Station:
-    def __init__(self, name: str, temperature: float, pressure: float, rpm: float) -> None:
-        self.name = name
-        self.temperature = temperature
-        self.pressure = pressure
-        self.rpm = rpm
+def mm2_to_m2(area_mm2: float) -> float:
+    return area_mm2 * 1.0e-6
 
 
-class Engine:
-    """Steady-state station march with a lagged spool speed."""
+def chord_angle_deg(unscaled_span_mm: float, unscaled_length_mm: float) -> float:
+    tip = max(unscaled_length_mm, 75.0)
+    samples = list(CHORD_ANGLE_DEG) + [(tip, 70.0)]
+    position = clamp(unscaled_span_mm, 0.0, tip)
+    for (left, left_angle), (right, right_angle) in zip(samples, samples[1:]):
+        if position <= right:
+            if right == left:
+                return left_angle
+            fraction = (position - left) / (right - left)
+            return left_angle + fraction * (right_angle - left_angle)
+    return 70.0
 
-    def __init__(self) -> None:
-        self.throttle = 0.72
-        self.vanes = [14.0, 14.0, 14.0, 14.0]
-        self.rpm = 8_000.0
-        self.stations: list[Station] = []
-        self.mass_flow = 0.0
-        self.fuel_flow = 0.0
-        self.thrust = 0.0
-        self.opr = 1.0
-        self.epr = 1.0
-        self.tit = T_AMB
-        self.stall = False
-        self.tit_limited = False
-        self.flow_factors = [1.0, 1.0, 1.0, 1.0]
-        self._build_idle_stations()
 
-    def scheduled_angle(self, rpm: float | None = None) -> float:
-        speed = clamp((self.rpm if rpm is None else rpm) / N_DESIGN, 0.0, 1.15)
-        return 36.0 * (1.0 - min(speed, 1.0))
+def row_metal(hub_mm: float, tip_mm: float, scale: float) -> tuple[float, float]:
+    """Chord angle at the area-mean radius, and that radius in meters."""
+    span_mm = tip_mm - hub_mm
+    unscaled_mm = span_mm / scale
+    mean_mm = math.sqrt((hub_mm ** 2 + tip_mm ** 2) / 2.0)
+    fraction = (mean_mm - hub_mm) / span_mm
+    angle = chord_angle_deg(fraction * unscaled_mm, unscaled_mm)
+    return angle, mean_mm / 1000.0
 
-    def step(self, dt: float) -> None:
-        self._march()
-        commanded_rpm = N_DESIGN * (0.55 + 0.45 * self.throttle)
-        if self._power_ratio < 1.0:
-            commanded_rpm *= math.sqrt(max(self._power_ratio, 0.25))
-        lag = 1.0 - math.exp(-max(dt, 0.0) / 0.65)
-        self.rpm = clamp(self.rpm + (commanded_rpm - self.rpm) * lag, 4_500.0, 14_200.0)
-        self._march()
 
-    def _speed_factor(self, speed: float) -> float:
-        deficit = max(0.0, 1.0 - speed)
-        return clamp(1.0 - 1.6 * deficit * deficit, 0.20, 1.08)
+def turbine_pitch(row: dict) -> tuple[float, float]:
+    mean_mm = math.sqrt((row["hub_mm"] ** 2 + row["tip_mm"] ** 2) / 2.0)
+    fraction = (mean_mm - row["hub_mm"]) / (row["tip_mm"] - row["hub_mm"])
+    angle = row["pitch_hub"] + fraction * (row["pitch_tip"] - row["pitch_hub"])
+    return angle, mean_mm / 1000.0
 
-    def _march(self) -> None:
-        speed = clamp(self.rpm / N_DESIGN, 0.30, 1.12)
-        schedule = self.scheduled_angle()
-        work = self._speed_factor(speed)
-        temperature = T_AMB
-        pressure = P_AMB
-        stalls: list[bool] = []
-        flows: list[float] = []
-        stations = [Station("Inlet", temperature, pressure, self.rpm)]
 
-        for index, design_ratio in enumerate(PR_DESIGN):
-            angle = self.vanes[index]
-            error = angle - schedule
-            too_open = max(0.0, schedule - angle - 4.0)
-            too_closed = max(0.0, angle - schedule - 10.0)
-            efficiency = 0.88 * math.exp(-((error / 28.0) ** 2))
-            efficiency *= 0.86 + 0.14 * min(speed, 1.0)
-            efficiency *= math.exp(-(too_open ** 2) / 280.0)
-            efficiency *= math.exp(-(too_closed ** 2) / 700.0)
-            efficiency = clamp(efficiency, 0.45, 0.93)
-            flow = math.cos(math.radians(clamp(angle, VANE_MIN, VANE_MAX) * 0.70))
-            flow *= 0.30 + 0.70 * work
-            flow *= math.exp(-too_open / 20.0) * (1.0 - 0.012 * too_closed)
-            flow = clamp(flow, 0.15, 1.25)
-            ratio = 1.0 + (design_ratio - 1.0) * work
-            ratio *= math.exp(-too_open / 18.0) * (1.0 - 0.008 * too_closed)
-            ratio = clamp(ratio, 1.03, design_ratio * 1.15)
-            exponent = ((GAMMA_C - 1.0) / GAMMA_C) / efficiency
-            temperature *= ratio ** exponent
-            pressure *= ratio
-            flows.append(flow)
-            stalls.append(too_open > 8.0)
-            stations.append(Station(STAGE_NAMES[index], temperature, pressure, self.rpm))
+def ngv_area_mm2(z_mm: float) -> float:
+    """Annulus from the stated 66 mm inner radius to the casing.
 
-        self.flow_factors = flows
-        self.stall = any(stalls)
-        compressor_exit_t = temperature
-        compressor_exit_p = pressure
-        mass_flow = MDOT_DESIGN * min(flows)
-        self.mass_flow = mass_flow
-        self.opr = compressor_exit_p / P_AMB
+    Casing inner radius is stated to grow from 84 mm at Z = 365.4 mm to 90 mm
+    at Z = 470.4 mm. This area is calculated; it is not in the supplied area table.
+    """
+    if z_mm <= 365.4:
+        outer = 84.0
+    elif z_mm >= 470.4:
+        outer = 90.0
+    else:
+        outer = 84.0 + 6.0 * (z_mm - 365.4) / (470.4 - 365.4)
+    return math.pi * (outer ** 2 - NGV_INNER_MM ** 2)
 
-        commanded_tit = T4_MIN + self.throttle * (T4_MAX - T4_MIN)
-        if commanded_tit <= compressor_exit_t + 5.0:
-            fuel_ratio = 0.0
-            turbine_inlet = compressor_exit_t
+
+def missing_fields(assumptions: dict) -> list[dict]:
+    missing = []
+    for key, label, unit in FIELDS:
+        value = assumptions.get(key, None)
+        if value is None or value == "":
+            missing.append({"key": key, "label": label, "unit": unit})
+            continue
+        if key == "positive_delta_swirl" and abs(abs(float(value)) - 1.0) > 1.0e-6:
+            missing.append({"key": key, "label": label, "unit": unit})
+    return missing
+
+
+def _num(assumptions: dict, key: str) -> float:
+    return float(assumptions[key])
+
+
+def input_problems(assumptions: dict) -> list[str]:
+    problems = []
+    ranges = {
+        "combustor_efficiency": (0.05, 1.0),
+        "compressor_stage_efficiency": (0.05, 1.0),
+        "turbine_stage_efficiency": (0.05, 1.0),
+        "mechanical_efficiency": (0.05, 1.0),
+        "inlet_total_pressure_loss": (0.0, 0.5),
+        "combustor_total_pressure_loss": (0.0, 0.5),
+        "stator_total_pressure_loss": (0.0, 0.5),
+        "ngv_total_pressure_loss": (0.0, 0.5),
+        "afterburner_total_pressure_loss": (0.0, 0.5),
+        "nozzle_discharge_coefficient": (0.2, 1.0),
+        "gamma_cold": (1.05, 1.67),
+        "gamma_hot": (1.05, 1.67),
+        "cp_cold_j_kgk": (400.0, 2500.0),
+        "cp_hot_j_kgk": (400.0, 2500.0),
+        "ambient_temperature_k": (150.0, 400.0),
+        "ambient_pressure_pa": (1000.0, 200000.0),
+        "fuel_lhv_j_kg": (1.0e6, 2.0e8),
+        "incidence_half_efficiency_deg": (1.0, 80.0),
+        "igv_exit_angle_deg": (-85.0, 85.0),
+        "ngv_exit_angle_deg": (1.0, 85.0),
+    }
+    for key, (low, high) in ranges.items():
+        value = _num(assumptions, key)
+        if not (low <= value <= high):
+            problems.append(f"{key} must be between {low} and {high}")
+    if _num(assumptions, "fuel_flow_idle_kg_s") < 0.0 or _num(assumptions, "fuel_flow_full_kg_s") < 0.0:
+        problems.append("fuel flow must be zero or positive")
+    if _num(assumptions, "accessory_power_w") < 0.0:
+        problems.append("accessory power must be zero or positive")
+    if _num(assumptions, "flight_speed_m_s") < 0.0:
+        problems.append("flight speed must be zero or positive")
+    return problems
+
+
+class Gas:
+    def __init__(self, cp: float, gamma: float) -> None:
+        self.cp = cp
+        self.gamma = gamma
+        self.r = cp * (gamma - 1.0) / gamma
+        self.exponent = gamma / (gamma - 1.0)
+
+
+def flow_state(tt: float, pt: float, mass_flow: float, area: float, ctheta: float, gas: Gas):
+    """Static state for a known absolute tangential velocity.
+
+    Returns None when the mass flow cannot pass this annulus subsonically.
+    """
+    if tt < 80.0 or pt < 200.0 or area <= 0.0 or mass_flow <= 0.0:
+        return None
+    axial = 40.0
+    for _ in range(20):
+        speed2 = axial * axial + ctheta * ctheta
+        static_t = tt - speed2 / (2.0 * gas.cp)
+        if static_t < 0.72 * tt:
+            return None
+        static_p = pt * (static_t / tt) ** gas.exponent
+        density = static_p / (gas.r * static_t)
+        updated = mass_flow / (density * area)
+        if not math.isfinite(updated) or updated <= 0.0:
+            return None
+        axial = 0.45 * axial + 0.55 * updated
+    speed2 = axial * axial + ctheta * ctheta
+    static_t = tt - speed2 / (2.0 * gas.cp)
+    if static_t <= 50.0:
+        return None
+    static_p = pt * (static_t / tt) ** gas.exponent
+    speed = math.sqrt(speed2)
+    sound = math.sqrt(gas.gamma * gas.r * static_t)
+    if speed >= 0.98 * sound:
+        return None
+    return axial, speed, static_t, static_p, speed / sound
+
+
+def flow_at_angle(tt: float, pt: float, mass_flow: float, area: float, angle_deg: float, gas: Gas):
+    """Static state when the exit flow follows a metal angle from axial."""
+    tangent = math.tan(math.radians(clamp(angle_deg, -85.0, 85.0)))
+    if tt < 80.0 or pt < 200.0 or area <= 0.0 or mass_flow <= 0.0:
+        return None
+    axial = 40.0
+    for _ in range(20):
+        ctheta = axial * tangent
+        speed2 = axial * axial + ctheta * ctheta
+        static_t = tt - speed2 / (2.0 * gas.cp)
+        if static_t < 0.72 * tt:
+            return None
+        static_p = pt * (static_t / tt) ** gas.exponent
+        density = static_p / (gas.r * static_t)
+        updated = mass_flow / (density * area)
+        if not math.isfinite(updated) or updated <= 0.0:
+            return None
+        axial = 0.4 * axial + 0.6 * updated
+    ctheta = axial * tangent
+    speed2 = axial * axial + ctheta * ctheta
+    static_t = tt - speed2 / (2.0 * gas.cp)
+    if static_t <= 50.0:
+        return None
+    static_p = pt * (static_t / tt) ** gas.exponent
+    speed = math.sqrt(speed2)
+    sound = math.sqrt(gas.gamma * gas.r * static_t)
+    if speed >= 0.98 * sound:
+        return None
+    return axial, ctheta, speed, static_t, static_p, speed / sound
+
+
+def station(name, rotating, rpm, tt, ts, pt, ps, mass_flow, velocity, z_mm, incidence, mach) -> dict:
+    return {
+        "name": name,
+        "z_mm": z_mm,
+        "rotating": rotating,
+        "rpm": rpm if rotating else None,
+        "shaft_rpm": rpm,
+        "tt_k": tt,
+        "tt_c": tt - 273.15,
+        "ts_k": ts,
+        "ts_c": ts - 273.15,
+        "pt_kpa": pt / 1000.0,
+        "ps_kpa": ps / 1000.0,
+        "mass_flow_kg_s": mass_flow,
+        "velocity_m_s": velocity,
+        "incidence_deg": incidence,
+        "mach": mach,
+    }
+
+
+def compressor_pressure(pt: float, tt: float, tt_out: float, eta: float, gas: Gas):
+    if tt_out < tt:
+        drop = tt - tt_out
+        tt_is = tt - drop / max(eta, 0.05)
+        if tt_is <= 40.0:
+            return None
+        return pt * (tt_is / tt) ** gas.exponent
+    inside = 1.0 + eta * (tt_out / tt - 1.0)
+    if inside <= 0.05:
+        return None
+    updated = pt * inside ** gas.exponent
+    if not math.isfinite(updated) or updated <= 0.0:
+        return None
+    return updated
+
+
+def turbine_pressure(pt: float, tt: float, tt_out: float, eta: float, gas: Gas):
+    if tt_out >= tt:
+        return compressor_pressure(pt, tt, tt_out, eta, gas)
+    drop = tt - tt_out
+    tt_is = tt - drop / max(eta, 0.05)
+    if tt_is <= 40.0 or tt_is >= tt:
+        return None
+    updated = pt * (tt_is / tt) ** gas.exponent
+    if not math.isfinite(updated) or updated <= 0.0:
+        return None
+    return updated
+
+
+def failed_march(reason: str) -> dict:
+    return {"flow_ok": False, "reason": reason}
+
+
+def march(mass_flow: float, rpm: float, vanes: list[float], fuel_flow: float, assumptions: dict) -> dict:
+    cold = Gas(_num(assumptions, "cp_cold_j_kgk"), _num(assumptions, "gamma_cold"))
+    hot = Gas(_num(assumptions, "cp_hot_j_kgk"), _num(assumptions, "gamma_hot"))
+    swirl_sign = 1.0 if _num(assumptions, "positive_delta_swirl") >= 0.0 else -1.0
+    tamb = _num(assumptions, "ambient_temperature_k")
+    pamb = _num(assumptions, "ambient_pressure_pa")
+    flight = _num(assumptions, "flight_speed_m_s")
+    eta_c = _num(assumptions, "compressor_stage_efficiency")
+    eta_t = _num(assumptions, "turbine_stage_efficiency")
+    half_incidence = _num(assumptions, "incidence_half_efficiency_deg")
+    tt = tamb + flight * flight / (2.0 * cold.cp)
+    pt = pamb * (tt / tamb) ** cold.exponent
+    tt0 = tt
+    rows = []
+    flags = []
+
+    igv_angle = clamp(_num(assumptions, "igv_exit_angle_deg"), -85.0, 85.0)
+    turned = flow_at_angle(tt, pt, mass_flow, mm2_to_m2(INLET_AREA_MM2), igv_angle * swirl_sign, cold)
+    if turned is None:
+        return failed_march("inlet guide vane cannot pass this mass flow")
+    _axial, ctheta, velocity, ts, ps, mach = turned
+    rows.append(station("IGV", False, rpm, tt, ts, pt, ps, mass_flow, velocity, -10.2, None, mach))
+
+    pt *= 1.0 - _num(assumptions, "inlet_total_pressure_loss")
+    carried = flow_state(tt, pt, mass_flow, mm2_to_m2(INLET_AREA_MM2), ctheta, cold)
+    if carried is None:
+        return failed_march("inlet cannot pass this mass flow")
+    axial, velocity, ts, ps, mach = carried
+    rows.append(station("Inlet", False, rpm, tt, ts, pt, ps, mass_flow, velocity, 18.0, None, mach))
+    pt_compressor_in = pt
+
+    compressor_power = 0.0
+    incidences = []
+    max_rotor_mach = 0.0
+    for rotor, stator, delta in zip(COMP_ROTOR, COMP_STATOR, vanes):
+        beta, radius = row_metal(rotor["hub_mm"], rotor["tip_mm"], rotor["scale"])
+        area = mm2_to_m2(rotor["area_mm2"])
+        blade_speed = 2.0 * math.pi * rpm * radius / 60.0
+        inlet = flow_state(tt, pt, mass_flow, area, ctheta, cold)
+        if inlet is None:
+            return failed_march(f"compressor {rotor['stage']} inlet cannot pass this mass flow")
+        inlet_axial = inlet[0]
+        relative = math.atan2(blade_speed - ctheta, max(inlet_axial, 1.0e-6))
+        incidence = math.degrees(relative) - beta
+        incidences.append(incidence)
+        eta = eta_c / (1.0 + (incidence / half_incidence) ** 2)
+        axial = inlet_axial
+        ctheta_out = ctheta
+        tt_out = tt
+        pt_out = pt
+        settled = False
+        for _ in range(12):
+            ctheta_out = blade_speed - axial * math.tan(math.radians(beta))
+            specific_work = blade_speed * (ctheta_out - ctheta)
+            tt_out = tt + specific_work / cold.cp
+            if tt_out < 80.0:
+                return failed_march(f"compressor {rotor['stage']} temperature collapsed")
+            pt_try = compressor_pressure(pt, tt, tt_out, eta, cold)
+            if pt_try is None:
+                return failed_march(f"compressor {rotor['stage']} pressure relation failed")
+            exit_state = flow_state(tt_out, pt_try, mass_flow, area, ctheta_out, cold)
+            if exit_state is None:
+                return failed_march(f"compressor {rotor['stage']} exit cannot pass this mass flow")
+            updated_axial = exit_state[0]
+            if abs(updated_axial - axial) < 0.004 * max(axial, 1.0):
+                axial = updated_axial
+                pt_out = pt_try
+                settled = True
+                break
+            axial = 0.5 * axial + 0.5 * updated_axial
+            pt_out = pt_try
+        if not settled:
+            return failed_march(f"compressor {rotor['stage']} velocity triangle did not settle")
+        specific_work = blade_speed * (ctheta_out - ctheta)
+        tt, pt, ctheta = tt_out, pt_out, ctheta_out
+        compressor_power += mass_flow * specific_work
+        exit_state = flow_state(tt, pt, mass_flow, area, ctheta, cold)
+        if exit_state is None:
+            return failed_march(f"compressor {rotor['stage']} exit state failed")
+        axial, velocity, ts, ps, mach = exit_state
+        max_rotor_mach = max(max_rotor_mach, mach)
+        rows.append(station(f"Compressor {rotor['stage']}", True, rpm, tt, ts, pt, ps, mass_flow, velocity, rotor["z_mm"], incidence, mach))
+
+        alpha, _radius = row_metal(stator["hub_mm"], stator["tip_mm"], stator["scale"])
+        alpha = clamp(alpha + delta, -85.0, 85.0)
+        pt *= 1.0 - _num(assumptions, "stator_total_pressure_loss")
+        stator_state = flow_at_angle(tt, pt, mass_flow, mm2_to_m2(stator["area_mm2"]), alpha * swirl_sign, cold)
+        if stator_state is None:
+            return failed_march(f"stator {stator['stage']} cannot pass this mass flow at {alpha:.1f} deg")
+        axial, ctheta, velocity, ts, ps, mach = stator_state
+        max_rotor_mach = max(max_rotor_mach, mach)
+        rows.append(station(f"Stator {stator['stage']}", False, rpm, tt, ts, pt, ps, mass_flow, velocity, stator["z_mm"], None, mach))
+
+    if compressor_power <= 0.0:
+        return failed_march("compressor work is not positive at this speed and flow")
+    compressor_exit_tt = tt
+    compressor_exit_pt = pt
+    opr = compressor_exit_pt / pt_compressor_in
+
+    fuel_flow = max(0.0, fuel_flow)
+    hot_mass = mass_flow + fuel_flow
+    if fuel_flow <= 0.0:
+        tt4 = tt
+    else:
+        tt4 = (
+            mass_flow * cold.cp * tt
+            + fuel_flow * _num(assumptions, "combustor_efficiency") * _num(assumptions, "fuel_lhv_j_kg")
+        ) / (hot_mass * hot.cp)
+    pt4 = pt * (1.0 - _num(assumptions, "combustor_total_pressure_loss"))
+    tt, pt = tt4, pt4
+    burner = flow_state(tt, pt, hot_mass, mm2_to_m2(COMBUSTOR_AREA_MM2), ctheta, hot)
+    if burner is None:
+        return failed_march("combustor annulus cannot pass this mass flow")
+    axial, velocity, ts, ps, mach = burner
+    rows.append(station("Combustor", False, rpm, tt, ts, pt, ps, hot_mass, velocity, 337.4, None, mach))
+
+    ngv_angle = clamp(_num(assumptions, "ngv_exit_angle_deg"), 1.0, 85.0)
+    ngv_loss = _num(assumptions, "ngv_total_pressure_loss")
+    turbine_power = 0.0
+    for rotor in TURB_ROTOR:
+        beta, radius = turbine_pitch(rotor)
+        pt *= 1.0 - ngv_loss
+        guide = flow_at_angle(tt, pt, hot_mass, mm2_to_m2(ngv_area_mm2(rotor["z_ngv_mm"])), ngv_angle, hot)
+        if guide is None:
+            return failed_march(f"turbine nozzle guide {rotor['stage']} cannot pass this mass flow")
+        axial, ctheta, velocity, ts, ps, mach = guide
+        rows.append(station(f"Nozzle guide {rotor['stage']}", False, rpm, tt, ts, pt, ps, hot_mass, velocity, rotor["z_ngv_mm"], None, mach))
+        carried = flow_state(tt, pt, hot_mass, mm2_to_m2(rotor["area_mm2"]), ctheta, hot)
+        if carried is None:
+            return failed_march(f"turbine {rotor['stage']} inlet cannot pass this mass flow")
+        ctheta_in = ctheta
+        blade_speed = 2.0 * math.pi * rpm * radius / 60.0
+        axial = carried[0]
+        tt_in, pt_in = tt, pt
+        settled = False
+        tt_out, pt_out, ctheta_out = tt, pt, ctheta_in
+        for _ in range(12):
+            ctheta_out = blade_speed - axial * math.tan(math.radians(beta))
+            specific_work = blade_speed * (ctheta_in - ctheta_out)
+            tt_out = tt_in - specific_work / hot.cp
+            if tt_out < 80.0:
+                return failed_march(f"turbine {rotor['stage']} temperature collapsed")
+            pt_try = turbine_pressure(pt_in, tt_in, tt_out, eta_t, hot)
+            if pt_try is None:
+                return failed_march(f"turbine {rotor['stage']} pressure relation failed")
+            exit_state = flow_state(tt_out, pt_try, hot_mass, mm2_to_m2(rotor["area_mm2"]), ctheta_out, hot)
+            if exit_state is None:
+                return failed_march(f"turbine {rotor['stage']} exit cannot pass this mass flow")
+            updated_axial = exit_state[0]
+            if abs(updated_axial - axial) < 0.004 * max(axial, 1.0):
+                axial = updated_axial
+                pt_out = pt_try
+                settled = True
+                break
+            axial = 0.5 * axial + 0.5 * updated_axial
+            pt_out = pt_try
+        if not settled:
+            return failed_march(f"turbine {rotor['stage']} velocity triangle did not settle")
+        specific_work = blade_speed * (ctheta_in - ctheta_out)
+        turbine_power += hot_mass * specific_work
+        tt, pt = tt_out, pt_out
+        exit_state = flow_state(tt, pt, hot_mass, mm2_to_m2(rotor["area_mm2"]), ctheta_out, hot)
+        if exit_state is None:
+            return failed_march(f"turbine {rotor['stage']} exit state failed")
+        axial, velocity, ts, ps, mach = exit_state
+        rows.append(station(f"Turbine {rotor['stage']}", True, rpm, tt, ts, pt, ps, hot_mass, velocity, rotor["z_mm"], None, mach))
+
+    tt5 = tt
+    pt *= 1.0 - _num(assumptions, "afterburner_total_pressure_loss")
+    after = flow_state(tt, pt, hot_mass, mm2_to_m2(NOZZLE_AREA_MM2), 0.0, hot)
+    if after is None:
+        return failed_march("afterburner cannot pass this mass flow")
+    axial, velocity, ts, ps, mach = after
+    rows.append(station("Afterburner", False, rpm, tt, ts, pt, ps, hot_mass, velocity, 521.6, None, mach))
+
+    area_geo = mm2_to_m2(NOZZLE_AREA_MM2)
+    area_eff = area_geo * _num(assumptions, "nozzle_discharge_coefficient")
+    critical = ((hot.gamma + 1.0) / 2.0) ** hot.exponent
+    nozzle_choked = pt / pamb >= critical
+    if nozzle_choked:
+        ts_exit = tt * 2.0 / (hot.gamma + 1.0)
+        ps_exit = pt / critical
+        velocity = math.sqrt(hot.gamma * hot.r * ts_exit)
+        nozzle_mass = ps_exit * velocity * area_eff / (hot.r * ts_exit)
+        exit_pressure = ps_exit
+        flags.append("nozzle choked")
+    else:
+        ts_exit = tt / (pt / pamb) ** ((hot.gamma - 1.0) / hot.gamma)
+        if ts_exit >= tt:
+            return failed_march("nozzle expansion failed")
+        velocity = math.sqrt(max(0.0, 2.0 * hot.cp * (tt - ts_exit)))
+        ps_exit = pamb
+        nozzle_mass = ps_exit * velocity * area_eff / (hot.r * ts_exit)
+        exit_pressure = pamb
+    thrust = hot_mass * velocity - mass_flow * flight + (exit_pressure - pamb) * area_geo
+    rows.append(station("Nozzle", False, rpm, tt, ts_exit, pt, exit_pressure, hot_mass, velocity, 605.8, None, velocity / math.sqrt(hot.gamma * hot.r * ts_exit)))
+
+    energy_rhs = mass_flow * cold.cp * tt0 + compressor_power + fuel_flow * _num(assumptions, "combustor_efficiency") * _num(assumptions, "fuel_lhv_j_kg") - turbine_power
+    energy_lhs = hot_mass * hot.cp * tt5
+    energy_relative = (energy_lhs - energy_rhs) / max(abs(energy_rhs), 1.0)
+    shaft_supplied = turbine_power * _num(assumptions, "mechanical_efficiency")
+    shaft_demand = compressor_power + _num(assumptions, "accessory_power_w")
+    shaft_relative = (shaft_supplied - shaft_demand) / max(abs(shaft_demand), 1.0)
+    mass_relative = (nozzle_mass - hot_mass) / max(hot_mass, 1.0e-9)
+
+    limit_flags = []
+    if "limit_max_rpm" in assumptions and rpm > float(assumptions["limit_max_rpm"]):
+        limit_flags.append("overspeed")
+    if "limit_max_turbine_inlet_k" in assumptions and tt4 > float(assumptions["limit_max_turbine_inlet_k"]):
+        limit_flags.append("turbine overtemperature")
+    if "limit_max_compressor_exit_k" in assumptions and compressor_exit_tt > float(assumptions["limit_max_compressor_exit_k"]):
+        limit_flags.append("compressor overtemperature")
+    if "limit_stall_incidence_deg" in assumptions:
+        limit = float(assumptions["limit_stall_incidence_deg"])
+        if any(abs(value) > limit for value in incidences):
+            limit_flags.append("stall")
+    fuel_air = fuel_flow / mass_flow
+    if "limit_min_fuel_air" in assumptions and fuel_air < float(assumptions["limit_min_fuel_air"]):
+        limit_flags.append("flameout")
+    if max_rotor_mach >= 0.98:
+        limit_flags.append("blade-row choking")
+
+    return {
+        "flow_ok": True,
+        "reason": "",
+        "stations": rows,
+        "mass_flow": mass_flow,
+        "hot_mass": hot_mass,
+        "nozzle_mass_flow": nozzle_mass,
+        "compressor_power_w": compressor_power,
+        "turbine_power_w": turbine_power,
+        "shaft_supplied_w": shaft_supplied,
+        "shaft_demand_w": shaft_demand,
+        "opr": opr,
+        "fuel_air": fuel_air,
+        "exit_velocity_m_s": velocity,
+        "thrust_n": thrust,
+        "compressor_exit_tt": compressor_exit_tt,
+        "compressor_exit_pt": compressor_exit_pt,
+        "turbine_inlet_tt": tt4,
+        "incidences_deg": incidences,
+        "flags": flags + limit_flags,
+        "nozzle_choked": nozzle_choked,
+        "residuals": {
+            "mass_flow_relative": mass_relative,
+            "shaft_power_relative": shaft_relative,
+            "energy_relative": energy_relative,
+        },
+    }
+
+
+def fuel_flow_for(throttle: float, assumptions: dict) -> float:
+    """Map throttle to fuel flow.
+
+    0% is fuel off. Above 0%, flow = idle + throttle * (full - idle), so 100%
+    is the full-throttle flow. This mapping is a definition, not a measured pump curve.
+    """
+    if throttle <= 0.0:
+        return 0.0
+    idle = _num(assumptions, "fuel_flow_idle_kg_s")
+    full = _num(assumptions, "fuel_flow_full_kg_s")
+    return idle + throttle * (full - idle)
+
+
+def match_mass(rpm: float, vanes: list[float], fuel_flow: float, assumptions: dict):
+    probes = (0.15, 0.3, 0.5, 0.8, 1.2, 1.8, 2.6, 3.6, 5.0, 7.0)
+    samples = []
+    for mass_flow in probes:
+        outcome = march(mass_flow, rpm, vanes, fuel_flow, assumptions)
+        if not outcome["flow_ok"]:
+            samples.append((mass_flow, -1.0, outcome))
+            continue
+        samples.append((mass_flow, outcome["residuals"]["mass_flow_relative"], outcome))
+    bracket = None
+    for (left_m, left_err, _left), (right_m, right_err, _right) in zip(samples, samples[1:]):
+        if left_err == 0.0 or left_err * right_err < 0.0:
+            bracket = (left_m, right_m, left_err)
+            break
+    if bracket is None:
+        usable = [item for item in samples if item[2]["flow_ok"]]
+        if not usable:
+            return samples[-1][2]
+        return min(usable, key=lambda item: abs(item[1]))[2]
+    low, high, low_err = bracket
+    best = None
+    for _ in range(16):
+        mid = 0.5 * (low + high)
+        outcome = march(mid, rpm, vanes, fuel_flow, assumptions)
+        if not outcome["flow_ok"]:
+            high = mid
+            continue
+        error = outcome["residuals"]["mass_flow_relative"]
+        best = outcome
+        if abs(error) < 0.002:
+            return outcome
+        if low_err * error <= 0.0:
+            high = mid
         else:
-            fuel_ratio = CP_H * (commanded_tit - compressor_exit_t) / (ETA_B * LHV)
-            fuel_ratio = clamp(fuel_ratio, 0.0, 0.040)
-            turbine_inlet = compressor_exit_t + ETA_B * fuel_ratio * LHV / CP_H
-        self.tit_limited = turbine_inlet >= TIT_LIMIT - 1.0
-        turbine_inlet = min(turbine_inlet, TIT_LIMIT)
-        self.tit = turbine_inlet
-        self.fuel_flow = fuel_ratio * mass_flow
-        burner_pressure = compressor_exit_p * 0.95
-        stations.append(Station("Burner", turbine_inlet, burner_pressure, self.rpm))
+            low = mid
+            low_err = error
+    return best if best is not None else march(0.5 * (low + high), rpm, vanes, fuel_flow, assumptions)
 
-        compressor_power = mass_flow * CP_C * max(0.0, compressor_exit_t - T_AMB)
-        exit_mass = max(mass_flow * (1.0 + fuel_ratio), 1e-6)
-        needed_drop = compressor_power / (exit_mass * CP_H * ETA_M)
-        turbine_efficiency = clamp(0.90 * (0.88 + 0.12 * min(speed, 1.0)), 0.70, 0.92)
-        nozzle_floor = P_AMB * 1.35
-        max_turbine_ratio = max(1.08, burner_pressure / nozzle_floor)
-        heat_exponent = ((GAMMA_H - 1.0) / GAMMA_H) * turbine_efficiency
-        max_drop = turbine_inlet * (1.0 - max_turbine_ratio ** (-heat_exponent))
-        max_drop = max(30.0, max_drop)
-        used_drop = min(needed_drop, max_drop * 0.92)
-        self._power_ratio = max_drop / max(needed_drop, 1.0)
 
-        turbine_exit_t = max(500.0, turbine_inlet - used_drop)
-        temperature_ratio = clamp(turbine_exit_t / max(turbine_inlet, 1.0), 0.55, 0.995)
-        pressure_exponent = GAMMA_H / ((GAMMA_H - 1.0) * turbine_efficiency)
-        turbine_ratio = temperature_ratio ** (-pressure_exponent)
-        turbine_exit_p = burner_pressure / max(turbine_ratio, 1.01)
+def solve(vanes: list[float], throttle: float, assumptions: dict) -> dict:
+    missing = missing_fields(assumptions)
+    base = {
+        "nozzle": NOZZLE_NOTE,
+        "interpretation": INTERPRETATION,
+        "afterburner": "off",
+        "bleed": "Cooling and bleed are unknown and are taken as zero in any estimate.",
+        "fuel_map": "Above 0% throttle, fuel flow = idle + throttle × (full − idle). At 0%, fuel is off.",
+    }
+    if missing:
+        return {
+            **base,
+            "ok": False,
+            "estimate": False,
+            "running": False,
+            "missing": missing,
+            "message": "Performance is not calculated. Required inputs are still unknown.",
+        }
+    problems = input_problems(assumptions)
+    if problems:
+        return {
+            **base,
+            "ok": False,
+            "estimate": False,
+            "running": False,
+            "missing": [],
+            "message": "Some inputs are outside the range this mean-line model can use. " + "; ".join(problems),
+        }
+    if throttle <= 0.0:
+        return {
+            **base,
+            "ok": True,
+            "estimate": False,
+            "running": False,
+            "missing": [],
+            "message": "Throttle is zero, so fuel is off. This is not a self-sustaining running state.",
+        }
+    angles = [clamp(float(value), -20.0, 20.0) for value in vanes]
+    fuel = fuel_flow_for(clamp(throttle, 0.0, 1.0), assumptions)
+    if fuel <= 0.0:
+        return {
+            **base,
+            "ok": True,
+            "estimate": False,
+            "running": False,
+            "missing": [],
+            "message": "The fuel mapping gives no fuel at this throttle. This is not a self-sustaining running state.",
+        }
 
-        stations.append(
-            Station("Turb 1", turbine_inlet - used_drop * 0.58, burner_pressure / (turbine_ratio ** 0.58), self.rpm)
+    samples = []
+    for index in range(18):
+        rpm = 5000.0 * (90000.0 / 5000.0) ** (index / 17.0)
+        outcome = match_mass(rpm, angles, fuel, assumptions)
+        if outcome["flow_ok"] and outcome["compressor_power_w"] > 0.0:
+            samples.append(outcome)
+    usable = [item for item in samples if abs(item["residuals"]["mass_flow_relative"]) < 0.08]
+    pool = usable or samples
+    if not pool:
+        return {
+            **base,
+            "ok": False,
+            "estimate": False,
+            "running": False,
+            "missing": [],
+            "message": "No subsonic operating point was found for these inputs. No thrust is reported.",
+        }
+
+    def power_error(item: dict) -> float:
+        return item["residuals"]["shaft_power_relative"]
+
+    pool.sort(key=lambda item: item["stations"][0]["shaft_rpm"])
+    bracket = None
+    for left, right in zip(pool, pool[1:]):
+        if power_error(left) == 0.0 or power_error(left) * power_error(right) < 0.0:
+            bracket = (left, right)
+            break
+    best = min(pool, key=lambda item: abs(power_error(item)))
+    if bracket is not None:
+        low_rpm = bracket[0]["stations"][0]["shaft_rpm"]
+        high_rpm = bracket[1]["stations"][0]["shaft_rpm"]
+        low_sign = power_error(bracket[0])
+        for _ in range(10):
+            mid_rpm = 0.5 * (low_rpm + high_rpm)
+            outcome = match_mass(mid_rpm, angles, fuel, assumptions)
+            if not outcome["flow_ok"]:
+                high_rpm = mid_rpm
+                continue
+            best = outcome
+            if low_sign * power_error(outcome) <= 0.0:
+                high_rpm = mid_rpm
+            else:
+                low_rpm = mid_rpm
+                low_sign = power_error(outcome)
+    residuals = best["residuals"]
+    converged = (
+        best["flow_ok"]
+        and abs(residuals["mass_flow_relative"]) < 0.03
+        and abs(residuals["shaft_power_relative"]) < 0.03
+        and abs(residuals["energy_relative"]) < 1.0e-3
+        and best["compressor_power_w"] > 0.0
+    )
+    payload = {
+        **base,
+        "ok": converged,
+        "estimate": converged,
+        "running": converged,
+        "missing": [],
+        "assumptions_used": {key: assumptions[key] for key, _label, _unit in FIELDS},
+        "residuals": residuals,
+        "flags": best.get("flags", []),
+        "incidences_deg": best.get("incidences_deg", []),
+        "rpm": best["stations"][0]["shaft_rpm"] if best["flow_ok"] else None,
+    }
+    if not converged:
+        payload["message"] = (
+            "No steady point satisfied mass continuity and shaft power together. "
+            "Thrust and the station table are withheld. Residuals below are from the closest sample."
         )
-        stations.append(Station("Turb 2", turbine_exit_t, turbine_exit_p, self.rpm))
-
-        nozzle_ratio = max(1.001, turbine_exit_p / P_AMB)
-        critical = ((GAMMA_H + 1.0) / 2.0) ** (GAMMA_H / (GAMMA_H - 1.0))
-        gas_r = CP_H * (GAMMA_H - 1.0) / GAMMA_H
-        if nozzle_ratio >= critical:
-            exit_static_t = turbine_exit_t * (2.0 / (GAMMA_H + 1.0))
-            exit_pressure = turbine_exit_p / critical
-            exit_velocity = math.sqrt(max(1.0, GAMMA_H * gas_r * exit_static_t))
-            exit_area = exit_mass * gas_r * exit_static_t / max(exit_pressure * exit_velocity, 1.0)
-            thrust = exit_mass * exit_velocity + (exit_pressure - P_AMB) * exit_area
-            nozzle_t = exit_static_t
-            nozzle_p = exit_pressure
-        else:
-            nozzle_t = turbine_exit_t / nozzle_ratio ** ((GAMMA_H - 1.0) / GAMMA_H)
-            exit_velocity = math.sqrt(max(0.0, 2.0 * CP_H * (turbine_exit_t - nozzle_t)))
-            thrust = exit_mass * exit_velocity
-            nozzle_p = P_AMB
-        stations.append(Station("Nozzle", nozzle_t, nozzle_p, self.rpm))
-        self.thrust = max(0.0, thrust)
-        self.epr = turbine_exit_p / P_AMB
-        self.stations = stations
-
-    def _build_idle_stations(self) -> None:
-        self.stations = [Station(name, T_AMB, P_AMB, self.rpm) for name in STATION_ORDER]
+        payload["thrust_n"] = None
+        payload["stations"] = []
+        return payload
+    payload["message"] = (
+        "Estimate only. Every non-geometric input was typed in for this run. "
+        "None of those inputs is a measured value for this engine."
+    )
+    payload.update({
+        "thrust_n": best["thrust_n"],
+        "opr": best["opr"],
+        "fuel_air": best["fuel_air"],
+        "fuel_flow_kg_s": fuel,
+        "compressor_power_w": best["compressor_power_w"],
+        "turbine_power_w": best["turbine_power_w"],
+        "exit_velocity_m_s": best["exit_velocity_m_s"],
+        "mass_flow_kg_s": best["mass_flow"],
+        "turbine_inlet_k": best["turbine_inlet_tt"],
+        "compressor_exit_k": best["compressor_exit_tt"],
+        "stations": best["stations"],
+        "nozzle_choked": best["nozzle_choked"],
+    })
+    return payload
 
 
-def settle(engine: Engine, throttle: float, vane: float, steps: int = 240) -> Engine:
-    engine.throttle = throttle
-    engine.vanes = [vane, vane, vane, vane]
-    for _ in range(steps):
-        engine.step(0.05)
-    return engine
-
-
-def self_test() -> None:
-    design = settle(Engine(), 1.0, 0.0)
-    closed = settle(Engine(), 1.0, 40.0)
-    opened = settle(Engine(), 0.35, -8.0)
-
-    def show(label: str, engine: Engine) -> None:
-        print(f"\n{label}")
-        print(f"  rpm {engine.rpm:7.0f}  thrust {engine.thrust/1000:6.2f} kN  "
-              f"OPR {engine.opr:5.2f}  fuel {engine.fuel_flow:5.3f} kg/s  "
-              f"stall {engine.stall}")
-        for station in engine.stations:
-            print(f"  {station.name:8}  {station.temperature - 273.15:7.1f} C  "
-                  f"{station.pressure / 1000:7.1f} kPa  {station.rpm:7.0f} rpm")
-
-    show("design vanes, full throttle", design)
-    show("vanes 40 deg closed, full throttle", closed)
-    show("vanes open at part throttle", opened)
-
-    burner = next(station for station in design.stations if station.name == "Burner")
-    comp4 = next(station for station in design.stations if station.name == "Comp 4")
-    inlet = design.stations[0]
-    if comp4.pressure <= inlet.pressure * 4.0:
-        raise SystemExit(f"compressor pressure ratio too low: {design.opr:.2f}")
-    if burner.temperature <= comp4.temperature:
-        raise SystemExit("burner did not raise temperature")
-    if design.rpm < 11_000:
-        raise SystemExit(f"spool did not reach design speed: {design.rpm:.0f}")
-    if design.stall:
-        raise SystemExit("design vane schedule should not be in stall")
-    if design.thrust < 8_000:
-        raise SystemExit(f"design thrust too low: {design.thrust:.0f}")
-    if closed.mass_flow >= design.mass_flow * 0.85:
-        raise SystemExit("closing the vanes did not cut airflow")
-    if not opened.stall:
-        raise SystemExit("opening the vanes at low speed should stall a stage")
-    print("\nself-test passed")
+def geometry_summary() -> dict:
+    return {
+        "length_mm": 626.0,
+        "z_mm": [-20.2, 605.8],
+        "casing_outer_diameter_mm": 199.0,
+        "nozzle": "open, 144 mm exit, 16286 mm^2",
+        "inlet_area_mm2": INLET_AREA_MM2,
+        "inlet_area_note": "Calculated from the 192 mm inlet inner diameter and the 64 mm spinner. Blockage is not subtracted.",
+        "compressor_stages": 5,
+        "turbine_stages": 3,
+        "vane_range_deg": [-20.0, 20.0],
+        "afterburner": "off",
+        "spool": "single shaft, eight rotors at one solved RPM",
+    }
 
 
 class SimServer:
     def __init__(self) -> None:
-        self.engine = Engine()
         self.lock = threading.Lock()
-        self.running = True
+        self.vanes = [0.0, 0.0, 0.0, 0.0, 0.0]
+        self.throttle = 0.0
+        self.assumptions: dict = {}
+        self.cache_key = None
+        self.cache_value = None
 
     def snapshot(self) -> dict:
         with self.lock:
-            engine = self.engine
+            key = json.dumps({"vanes": self.vanes, "throttle": self.throttle, "assumptions": self.assumptions}, sort_keys=True)
+            if key != self.cache_key:
+                self.cache_value = solve(self.vanes, self.throttle, self.assumptions)
+                self.cache_key = key
             return {
-                "throttle": engine.throttle,
-                "vanes": list(engine.vanes),
-                "schedule": engine.scheduled_angle(),
-                "rpm": engine.rpm,
-                "thrust_kn": engine.thrust / 1000.0,
-                "opr": engine.opr,
-                "epr": engine.epr,
-                "air": engine.mass_flow,
-                "fuel": engine.fuel_flow,
-                "tit_c": engine.tit - 273.15,
-                "stall": engine.stall,
-                "tit_limited": engine.tit_limited,
-                "stations": [
-                    {
-                        "name": station.name,
-                        "t_c": station.temperature - 273.15,
-                        "p_kpa": station.pressure / 1000.0,
-                        "rpm": station.rpm,
-                    }
-                    for station in engine.stations
-                ],
+                "vanes": list(self.vanes),
+                "throttle": self.throttle,
+                "geometry": geometry_summary(),
+                "fields": [{"key": key, "label": label, "unit": unit} for key, label, unit in FIELDS],
+                "limits": [{"key": key, "label": label, "unit": unit} for key, label, unit in LIMITS],
+                **self.cache_value,
             }
 
     def apply(self, payload: dict) -> None:
         with self.lock:
-            if "throttle" in payload:
-                self.engine.throttle = clamp(float(payload["throttle"]), 0.0, 1.0)
             vanes = payload.get("vanes")
-            if isinstance(vanes, list) and len(vanes) == 4:
-                self.engine.vanes = [clamp(float(value), VANE_MIN, VANE_MAX) for value in vanes]
+            if isinstance(vanes, list) and len(vanes) == 5:
+                self.vanes = [clamp(float(value), -20.0, 20.0) for value in vanes]
+            if "throttle" in payload:
+                self.throttle = clamp(float(payload["throttle"]), 0.0, 1.0)
+            incoming = payload.get("assumptions")
+            if isinstance(incoming, dict):
+                allowed = {key for key, _label, _unit in FIELDS + LIMITS}
+                for key, value in incoming.items():
+                    if key not in allowed:
+                        continue
+                    if value in (None, ""):
+                        self.assumptions.pop(key, None)
+                    else:
+                        self.assumptions[key] = float(value)
 
-    def loop(self) -> None:
-        last = time.perf_counter()
-        while self.running:
-            now = time.perf_counter()
-            dt = min(0.1, now - last)
-            last = now
-            with self.lock:
-                self.engine.step(dt)
-            time.sleep(0.03)
+
+def self_test() -> None:
+    area = math.pi * (95.0 ** 2 - 26.0 ** 2)
+    if abs(area - 26229.0) > 2.0:
+        raise SystemExit(f"stage 1 rotor area does not match the specification: {area:.1f}")
+    blocked = solve([0, 0, 0, 0, 0], 1.0, {})
+    if blocked["ok"] or len(blocked["missing"]) != len(FIELDS):
+        raise SystemExit("solver reported a result with no inputs")
+    # Internal bookkeeping values only. They are not a design point and are not loaded into the panel.
+    trial = {
+        "ambient_temperature_k": 288.15,
+        "ambient_pressure_pa": 101325.0,
+        "flight_speed_m_s": 0.0,
+        "fuel_lhv_j_kg": 43.0e6,
+        "fuel_flow_idle_kg_s": 0.004,
+        "fuel_flow_full_kg_s": 0.012,
+        "combustor_efficiency": 0.98,
+        "compressor_stage_efficiency": 0.86,
+        "turbine_stage_efficiency": 0.88,
+        "mechanical_efficiency": 0.99,
+        "inlet_total_pressure_loss": 0.01,
+        "combustor_total_pressure_loss": 0.04,
+        "stator_total_pressure_loss": 0.01,
+        "ngv_total_pressure_loss": 0.01,
+        "afterburner_total_pressure_loss": 0.01,
+        "nozzle_discharge_coefficient": 0.45,
+        "cp_cold_j_kgk": 1004.5,
+        "gamma_cold": 1.40,
+        "cp_hot_j_kgk": 1150.0,
+        "gamma_hot": 1.33,
+        "igv_exit_angle_deg": 0.0,
+        "ngv_exit_angle_deg": 68.0,
+        "incidence_half_efficiency_deg": 45.0,
+        "accessory_power_w": 0.0,
+        "positive_delta_swirl": 1.0,
+    }
+    fuel_off = solve([0, 0, 0, 0, 0], 0.0, trial)
+    if fuel_off["running"] or "fuel is off" not in fuel_off["message"]:
+        raise SystemExit("zero throttle was reported as a running engine")
+    solved = solve([0, 0, 0, 0, 0], 1.0, trial)
+    if not solved["running"]:
+        raise SystemExit("bookkeeping inputs did not converge: " + solved["message"])
+    residuals = solved["residuals"]
+    if abs(residuals["mass_flow_relative"]) > 0.03 or abs(residuals["shaft_power_relative"]) > 0.03:
+        raise SystemExit(f"converged point still has large residuals: {residuals}")
+    if abs(residuals["energy_relative"]) > 1.0e-4:
+        raise SystemExit(f"energy residual on the solved point: {residuals['energy_relative']}")
+    shifted = solve([20, -20, 20, -20, 10], 1.0, trial)
+    if not shifted["running"]:
+        raise SystemExit("vane case did not converge: " + shifted["message"])
+    if abs(shifted["thrust_n"] - solved["thrust_n"]) < 1.0e-3:
+        raise SystemExit("vane change did not move the estimate")
+    print("self-test passed")
+    print(f"missing inputs when blank: {len(blocked['missing'])}")
+    print("mass, energy, and shaft residuals are inside tolerance on the internal check")
+    print("that check is not an engine result and its thrust is not printed")
 
 
-def serve() -> None:
+def serve(open_browser: bool) -> None:
     sim = SimServer()
     page = Path(__file__).with_name("panel.html")
-    thread = threading.Thread(target=sim.loop, daemon=True)
-    thread.start()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
             if path == "/state":
-                body = json.dumps(sim.snapshot()).encode()
-                self._send(200, "application/json", body)
+                self._send(200, "application/json", json.dumps(sim.snapshot()).encode())
                 return
             if path == "/engine.png":
                 self._send(200, "image/png", page.with_name("engine.png").read_bytes())
@@ -349,30 +933,28 @@ def serve() -> None:
                 self.wfile.write(body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
-    url = "http://127.0.0.1:8765"
-    print(f"Turbojet panel: {url}")
+    print("Turbojet panel: http://127.0.0.1:8765")
     print("Ctrl+C closes it.")
-    webbrowser.open(url)
+    if open_browser:
+        webbrowser.open("http://127.0.0.1:8765")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nstopped")
     finally:
-        sim.running = False
         server.server_close()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Turbojet variable-blade simulator")
-    parser.add_argument("--self-test", action="store_true", help="print a station check and exit")
+    parser = argparse.ArgumentParser(description="Five-stage variable-vane turbojet simulator")
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--open", action="store_true", help="open a browser window")
     args = parser.parse_args()
     if args.self_test:
         self_test()
         return
-    serve()
+    serve(args.open)
 
 
 if __name__ == "__main__":
     main()
-
-

@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Turbojet variable-blade simulator</title>
+<title>Five-stage variable-vane turbojet</title>
 <style>
   :root {
     --bg: #0c1218;
     --panel: #141b24;
+    --line: #2a3a4c;
     --text: #d7e1ec;
     --muted: #8ea0b5;
     --air: #3eb6ff;
@@ -23,25 +24,14 @@
     color: var(--text);
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
-  header {
-    text-align: center;
-    padding: 14px 12px 0;
-    letter-spacing: 0.14em;
-    font-size: 13px;
-    color: var(--muted);
-    font-weight: 700;
-  }
-  header span { margin: 0 10px; }
-  #thrust {
-    text-align: center;
-    padding: 16px 12px 0;
-  }
-  #thrust span {
+  #thrust { text-align: center; padding: 16px 12px 0; }
+  #thrust span, #thrust em.unit {
     display: block;
     color: var(--muted);
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.28em;
+    font-style: normal;
   }
   #thrust .figure {
     display: flex;
@@ -52,86 +42,127 @@
   #thrust strong {
     color: var(--ok);
     font-family: Menlo, ui-monospace, monospace;
-    font-size: 92px;
+    font-size: 84px;
     font-weight: 650;
     line-height: 0.95;
     letter-spacing: -0.04em;
   }
-  #thrust em {
-    color: var(--muted);
-    font-style: normal;
-    font-size: 28px;
-    letter-spacing: 0.08em;
+  #thrust em.unit { font-size: 28px; letter-spacing: 0.08em; display: inline; }
+  #badge {
+    display: inline-block;
+    margin-top: 6px;
+    color: var(--warn);
+    letter-spacing: 0.16em;
+    font-size: 13px;
+    font-weight: 700;
   }
+  header {
+    text-align: center;
+    padding: 10px 12px 0;
+    letter-spacing: 0.14em;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  header span { margin: 0 10px; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
   #stage {
     position: relative;
-    width: min(1120px, calc(100% - 16px));
-    aspect-ratio: 1510 / 1432;
+    width: min(520px, 58vw);
+    aspect-ratio: 1084 / 462;
     margin: 8px auto 0;
     background: #0c1218;
   }
-  #stage img {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    height: 100%;
-    width: auto;
-    max-width: none;
-    transform: translate(-50%, -50%) rotate(90deg) scale(1.0545);
-    transform-origin: center center;
-    background: #0c1218;
+  #stage img { display: block; width: 100%; height: auto; background: transparent; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #status {
+    width: min(1100px, calc(100% - 24px));
+    margin: 12px auto 0;
+    color: var(--muted);
+    line-height: 1.45;
+    font-size: 14px;
   }
-  .stations {
+  #status strong { color: var(--text); font-weight: 650; }
+  .metrics, .residuals {
     display: grid;
-    grid-template-columns: repeat(9, 1fr);
-    gap: 6px;
-    width: min(1120px, calc(100% - 16px));
-    margin: 8px auto 0;
-    text-align: center;
-  }
-  .stations small { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
-  .stations strong { display: block; font-family: Menlo, ui-monospace, monospace; font-size: 12px; font-weight: 500; }
-  #stage canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-  .readout {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
     gap: 8px;
-    padding: 8px 20px 0;
+    width: min(1100px, calc(100% - 24px));
+    margin: 10px auto 0;
     text-align: center;
   }
-  .readout small { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
-  .readout strong { font-family: Menlo, ui-monospace, monospace; font-size: 16px; font-weight: 500; }
+  .metrics { grid-template-columns: repeat(6, 1fr); }
+  .residuals { grid-template-columns: repeat(3, 1fr); }
+  .metrics small, .residuals small, .flags small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .metrics strong, .residuals strong { font-family: Menlo, ui-monospace, monospace; font-size: 15px; font-weight: 500; }
+  .flags {
+    width: min(1100px, calc(100% - 24px));
+    margin: 8px auto 0;
+    color: var(--warn);
+    font-family: Menlo, ui-monospace, monospace;
+    font-size: 13px;
+  }
+  .table-wrap {
+    width: min(1100px, calc(100% - 16px));
+    margin: 12px auto 0;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 5px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+  td:first-child, th:first-child { text-align: left; }
+  td { font-family: Menlo, ui-monospace, monospace; }
   .dials {
     display: flex;
     justify-content: center;
-    gap: 18px;
-    padding: 6px 12px 0;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 12px 0;
   }
-  .dials canvas { cursor: pointer; }
+  .dials canvas { cursor: pointer; background: var(--panel); border-radius: 8px; }
   .lever {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 4px 28px 22px;
+    width: min(1100px, calc(100% - 24px));
+    margin: 4px auto 0;
     color: var(--muted);
     font-size: 12px;
     letter-spacing: 0.12em;
   }
   input[type="range"] { flex: 1; accent-color: var(--ok); }
-  #hint { color: var(--muted); letter-spacing: 0; font-size: 13px; }
+  #hint { color: var(--muted); letter-spacing: 0; font-size: 13px; min-width: 52px; }
+  form { width: min(1100px, calc(100% - 24px)); margin: 16px auto 28px; }
+  form h2 { font-size: 14px; letter-spacing: 0.12em; color: var(--muted); font-weight: 700; }
+  form p { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  label input, label select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: Menlo, ui-monospace, monospace;
+    font-size: 13px;
+  }
+  .notes { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  @media (max-width: 800px) {
+    .metrics { grid-template-columns: repeat(3, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+    #thrust strong { font-size: 64px; }
+  }
 </style>
 </head>
 <body>
 <div id="thrust">
   <span>THRUST</span>
-  <div class="figure"><strong id="thrust-value">—</strong><em>kN</em></div>
+  <div class="figure"><strong id="thrust-value">—</strong><em class="unit">N</em></div>
+  <div id="badge"></div>
 </div>
 <header>
   <span><i class="dot" style="background:#3eb6ff"></i>AIR</span>
@@ -140,48 +171,63 @@
   <span><i class="dot" style="background:#ff5d73"></i>EXHAUST</span>
 </header>
 <div id="stage">
-  <img src="/engine.png" alt="Turbojet cutaway">
+  <img src="/engine.png" alt="Five-stage turbojet cutaway, inlet on the left">
   <canvas id="engine"></canvas>
 </div>
-<section class="stations" id="stations"></section>
-<section class="readout" id="readout"></section>
+<p id="status">Loading the station model.</p>
+<section class="metrics" id="metrics"></section>
+<section class="residuals" id="residuals"></section>
+<p class="flags" id="flags"></p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Station</th><th>Tt K</th><th>Tt °C</th><th>Ts K</th><th>Ts °C</th>
+        <th>Pt kPa</th><th>Ps kPa</th><th>RPM</th><th>kg/s</th><th>m/s</th><th>Incidence</th>
+      </tr>
+    </thead>
+    <tbody id="stations"></tbody>
+  </table>
+</div>
 <section class="dials" id="dials"></section>
 <div class="lever">
   <span>THROTTLE</span>
-  <input id="throttle" type="range" min="0" max="100" value="72">
-  <span id="hint">Drag a dial. The green tick is the angle for this rpm.</span>
+  <input id="throttle" type="range" min="0" max="100" value="0">
+  <span id="hint">0%</span>
 </div>
+<form id="inputs">
+  <h2>REQUIRED INPUTS</h2>
+  <p id="missing-count"></p>
+  <div class="grid" id="fields"></div>
+  <h2>OPTIONAL FLAGS</h2>
+  <p>Leave a limit blank and that flag stays off. Stall, flameout, overspeed, and overtemperature are not guessed.</p>
+  <div class="grid" id="limits"></div>
+  <h2>GEOMETRY USED</h2>
+  <p class="notes" id="notes"></p>
+</form>
 <script>
-const VMIN = -10, VMAX = 45;
-const NAMES = ["IGV", "Stator 1", "Stator 2", "Stator 3"];
-const MARKS = [
-  {name: "Nozzle", y: 0.045, kind: "exh"},
-  {name: "Turb 2", y: 0.15, kind: "exh"},
-  {name: "Turb 1", y: 0.27, kind: "exh"},
-  {name: "Burner", y: 0.47, kind: "fire"},
-  {name: "Comp 4", y: 0.58, kind: "air", vane: 3},
-  {name: "Comp 3", y: 0.67, kind: "air", vane: 2},
-  {name: "Comp 2", y: 0.755, kind: "air", vane: 1},
-  {name: "Comp 1", y: 0.84, kind: "air", vane: 0},
-  {name: "Inlet", y: 0.945, kind: "air"},
-];
+const VMIN = -20, VMAX = 20;
+const NAMES = ["Stator 1", "Stator 2", "Stator 3", "Stator 4", "Stator 5"];
 const canvas = document.getElementById("engine");
 const ctx = canvas.getContext("2d");
 const dialHost = document.getElementById("dials");
 const throttle = document.getElementById("throttle");
 const dials = NAMES.map((name, index) => {
   const c = document.createElement("canvas");
-  c.width = 168; c.height = 210;
+  c.width = 132;
+  c.height = 168;
   c.dataset.index = index;
   dialHost.appendChild(c);
-  c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); setDial(c, e); });
-  c.addEventListener("pointermove", (e) => { if (e.buttons) setDial(c, e); });
+  c.addEventListener("pointerdown", (event) => { c.setPointerCapture(event.pointerId); setDial(c, event); });
+  c.addEventListener("pointermove", (event) => { if (event.buttons) setDial(c, event); });
   return c;
 });
 let state = null;
 let particles = [];
-let phase = 0;
 let sendTimer = 0;
+let inputTimer = 0;
+let formReady = false;
+let polling = false;
 
 function fitCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -196,103 +242,49 @@ function fitCanvas() {
 }
 
 function draw() {
-  if (!state || !fitCanvas()) return;
+  if (!fitCanvas()) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
-  drawParticles(w, h);
-  drawVaneMarks(w, h);
-  drawLabels(w, h);
-}
-
-function drawVaneMarks(w, h) {
-  MARKS.filter(mark => mark.vane !== undefined).forEach(mark => {
-    const vane = state.vanes[mark.vane];
-    const x = w * (1 - mark.y);
-    const y = h * 0.74;
-    const rad = vane * Math.PI / 180;
-    ctx.strokeStyle = Math.abs(vane - state.schedule) > 16 ? "#ff5d73" : "#7cffb2";
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
+  const speed = w * 0.0045;
+  const cy = h * 0.50;
+  const half = h * 0.16;
+  const burnerX = w * 0.62;
+  const nozzleX = w * 0.97;
+  if (particles.length < 90) {
+    particles.push({x: w * 0.05, lane: (Math.random() - 0.5) * 1.4, kind: "air"});
+    if (Math.random() < 0.35) {
+      particles.push({x: burnerX - 6, lane: -1.05, kind: "fuel"});
+      particles.push({x: burnerX - 6, lane: 1.05, kind: "fuel"});
+    }
+  }
+  const colors = {air: "#3eb6ff", fuel: "#ffd15a", fire: "#ff6a2c", exh: "#ff5d73"};
+  particles = particles.filter((p) => {
+    p.x += speed * (p.kind === "fuel" ? 0.45 : 1);
+    if (p.x > nozzleX) return false;
+    if (p.kind === "fuel" && p.x > burnerX + w * 0.03) p.kind = "fire";
+    if ((p.kind === "air" || p.kind === "fire") && p.x > w * 0.74) p.kind = "exh";
+    ctx.fillStyle = colors[p.kind];
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.sin(rad) * 16, y + Math.cos(rad) * 18);
+    ctx.arc(p.x, cy + p.lane * half, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  });
+  if (!state) return;
+  state.vanes.forEach((vane, index) => {
+    const x = w * (0.16 + index * 0.09);
+    const rad = vane * Math.PI / 180;
+    ctx.strokeStyle = "#7cffb2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, h * 0.18);
+    ctx.lineTo(x + Math.sin(rad) * 14, h * 0.18 + Math.cos(rad) * 16);
     ctx.stroke();
   });
 }
 
-function drawParticles(w, h) {
-  const speed = w * (0.0016 + 0.0034 * (state.air / 22));
-  const cy = h * 0.50;
-  const half = h * 0.10;
-  const burnerX = w * (1 - 0.47);
-  const nozzleX = w * 0.97;
-  if (particles.length < 130) {
-    particles.push({x: w * 0.07, lane: (Math.random() - 0.5) * 1.5, kind: "air"});
-    if (Math.random() < 0.4) {
-      particles.push({x: burnerX - 8, lane: -1.15, kind: "fuel"});
-      particles.push({x: burnerX - 8, lane: 1.15, kind: "fuel"});
-    }
-  }
-  const colors = {air: "#3eb6ff", fuel: "#ffd15a", fire: "#ff6a2c", exh: "#ff5d73"};
-  particles = particles.filter(p => {
-    p.x += speed * (p.kind === "fuel" ? 0.4 : 1);
-    if (p.x > nozzleX) return false;
-    if (p.kind === "fuel" && p.x > burnerX + w * 0.03) p.kind = "fire";
-    if ((p.kind === "air" || p.kind === "fire") && p.x > w * 0.66) p.kind = "exh";
-    ctx.fillStyle = colors[p.kind];
-    ctx.beginPath();
-    ctx.arc(p.x, cy + p.lane * half, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    return true;
-  });
-}
-
-function drawLabels() {}
-
 function needleFor(vane) {
   const t = (Math.min(VMAX, Math.max(VMIN, vane)) - VMIN) / (VMAX - VMIN);
   return -140 + t * 280;
-}
-function drawDials() {
-  if (!state) return;
-  dials.forEach((c, index) => {
-    const g = c.getContext("2d");
-    const cx = 84, cy = 86;
-    g.clearRect(0, 0, 168, 210);
-    g.fillStyle = "#141b24";
-    g.fillRect(0, 0, 168, 210);
-    g.beginPath();
-    g.arc(cx, cy, 66, 0, Math.PI * 2);
-    g.fillStyle = "#0e1620";
-    g.fill();
-    g.strokeStyle = "#3d5166";
-    g.stroke();
-    for (let a = -140; a <= 140; a += 20) tick(g, cx, cy, a, 52, 64, "#6e8296", 2);
-    tick(g, cx, cy, needleFor(state.schedule), 46, 64, "#7cffb2", 3);
-    const vane = state.vanes[index];
-    const rad = needleFor(vane) * Math.PI / 180;
-    const bad = Math.abs(vane - state.schedule) > 16;
-    g.strokeStyle = bad ? "#ff5d73" : "#7cffb2";
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(cx, cy);
-    g.lineTo(cx + Math.sin(rad) * 50, cy - Math.cos(rad) * 50);
-    g.stroke();
-    g.fillStyle = "#9aa8b8";
-    g.beginPath();
-    g.arc(cx, cy, 5, 0, Math.PI * 2);
-    g.fill();
-    g.textAlign = "center";
-    g.fillStyle = "#d7e1ec";
-    g.font = "700 13px Helvetica Neue, sans-serif";
-    g.fillText(NAMES[index], cx, 168);
-    g.fillStyle = bad ? "#ff5d73" : "#7cffb2";
-    g.font = "13px Menlo, monospace";
-    g.fillText((vane >= 0 ? "+" : "") + vane.toFixed(1) + "°", cx, 188);
-    g.fillStyle = "#8ea0b5";
-    g.font = "11px Helvetica Neue, sans-serif";
-    g.fillText("sched " + (state.schedule >= 0 ? "+" : "") + Math.round(state.schedule) + "°", cx, 206);
-  });
 }
 function tick(g, cx, cy, deg, inner, outer, color, width) {
   const rad = deg * Math.PI / 180;
@@ -303,80 +295,227 @@ function tick(g, cx, cy, deg, inner, outer, color, width) {
   g.lineTo(cx + Math.sin(rad) * outer, cy - Math.cos(rad) * outer);
   g.stroke();
 }
+function drawDials() {
+  const vanes = state ? state.vanes : [0, 0, 0, 0, 0];
+  dials.forEach((c, index) => {
+    const g = c.getContext("2d");
+    const cx = 66, cy = 70;
+    g.clearRect(0, 0, 132, 168);
+    g.fillStyle = "#141b24";
+    g.fillRect(0, 0, 132, 168);
+    g.beginPath();
+    g.arc(cx, cy, 50, 0, Math.PI * 2);
+    g.fillStyle = "#0e1620";
+    g.fill();
+    g.strokeStyle = "#3d5166";
+    g.stroke();
+    for (let a = -140; a <= 140; a += 35) tick(g, cx, cy, a, 40, 48, "#6e8296", 2);
+    const vane = vanes[index];
+    const rad = needleFor(vane) * Math.PI / 180;
+    g.strokeStyle = "#7cffb2";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.sin(rad) * 36, cy - Math.cos(rad) * 36);
+    g.stroke();
+    g.fillStyle = "#d7e1ec";
+    g.textAlign = "center";
+    g.font = "700 12px Helvetica Neue, sans-serif";
+    g.fillText(NAMES[index], cx, 136);
+    g.fillStyle = "#7cffb2";
+    g.font = "12px Menlo, monospace";
+    g.fillText((vane >= 0 ? "+" : "") + vane.toFixed(1) + "°", cx, 154);
+  });
+}
 function setDial(c, event) {
   const rect = c.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * (c.width / rect.width) - 84;
-  const y = (event.clientY - rect.top) * (c.height / rect.height) - 86;
+  const x = (event.clientX - rect.left) * (c.width / rect.width) - 66;
+  const y = (event.clientY - rect.top) * (c.height / rect.height) - 70;
   let deg = Math.atan2(x, -y) * 180 / Math.PI;
   deg = Math.max(-140, Math.min(140, deg));
   const vane = VMIN + ((deg + 140) / 280) * (VMAX - VMIN);
   if (!state) return;
-  state.vanes[Number(c.dataset.index)] = vane;
+  state.vanes[Number(c.dataset.index)] = Math.max(VMIN, Math.min(VMAX, vane));
   drawDials();
   scheduleSend();
 }
-function scheduleSend() {
-  clearTimeout(sendTimer);
-  sendTimer = setTimeout(sendControl, 40);
-}
-function sendControl() {
+function postControl(includeAssumptions) {
   if (!state) return;
+  const body = {
+    throttle: Number(throttle.value) / 100,
+    vanes: state.vanes,
+  };
+  if (includeAssumptions) {
+    const assumptions = {};
+    document.querySelectorAll("[data-key]").forEach((input) => {
+      assumptions[input.dataset.key] = input.value.trim();
+    });
+    body.assumptions = assumptions;
+  }
   fetch("/control", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({throttle: Number(throttle.value) / 100, vanes: state.vanes}),
+    body: JSON.stringify(body),
   });
 }
+function scheduleSend() {
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(() => postControl(false), 80);
+}
+function scheduleInputs() {
+  clearTimeout(inputTimer);
+  inputTimer = setTimeout(() => postControl(true), 200);
+}
 throttle.addEventListener("input", () => {
+  document.getElementById("hint").textContent = throttle.value + "%";
   if (state) state.throttle = Number(throttle.value) / 100;
   scheduleSend();
 });
 
-function paintReadout() {
-  document.getElementById("thrust-value").textContent = state.thrust_kn.toFixed(1);
-  const stations = document.getElementById("stations");
-  const byName = Object.fromEntries(state.stations.map(s => [s.name, s]));
-  stations.innerHTML = [...MARKS].reverse().map(mark => {
-    const station = byName[mark.name];
-    if (!station) return "";
-    const color = mark.kind === "air" ? "#3eb6ff" : "#ff6a2c";
-    return `<div><small>${mark.name}</small><strong style="color:${color}">${Math.round(station.t_c)} °C</strong><strong>${Math.round(station.p_kpa)} kPa</strong><strong style="color:#8ea0b5">${Math.round(station.rpm)} rpm</strong></div>`;
-  }).join("");
-  const host = document.getElementById("readout");
-  const status = state.stall ? "STALL" : state.tit_limited ? "TIT LIMIT" : "STABLE";
-  const color = state.stall ? "#ff5d73" : state.tit_limited ? "#ffb020" : "#7cffb2";
-  const rows = [
-    ["THRUST", state.thrust_kn.toFixed(2) + " kN"],
-    ["SPOOL", Math.round(state.rpm).toString()],
-    ["OPR", state.opr.toFixed(2)],
-    ["EPR", state.epr.toFixed(2)],
-    ["AIR", state.air.toFixed(2) + " kg/s"],
-    ["FUEL", state.fuel.toFixed(3) + " kg/s"],
-    ["TIT", Math.round(state.tit_c) + " C"],
-    ["STATE", status],
-  ];
-  host.innerHTML = rows.map(([k, v], i) =>
-    `<div><small>${k}</small><strong style="color:${i === 7 ? color : "#d7e1ec"}">${v}</strong></div>`
-  ).join("");
+function num(value, digits) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  return Number(value).toFixed(digits);
+}
+function paint() {
+  const thrust = document.getElementById("thrust-value");
+  const badge = document.getElementById("badge");
+  const status = document.getElementById("status");
+  if (!state) return;
+  document.getElementById("hint").textContent = Math.round(state.throttle * 100) + "%";
   if (document.activeElement !== throttle) throttle.value = Math.round(state.throttle * 100);
+  if (state.running && state.estimate) {
+    thrust.textContent = Math.round(state.thrust_n).toLocaleString("en-US");
+    badge.textContent = "ESTIMATE";
+  } else {
+    thrust.textContent = "—";
+    badge.textContent = "";
+  }
+  const missing = state.missing || [];
+  status.innerHTML = "<strong>" + state.message + "</strong>";
+  document.getElementById("missing-count").textContent = missing.length
+    ? missing.length + " required values are still empty. Thrust stays blank until they are filled. Nothing here is prefilled from a design point."
+    : "All required inputs are set. A solved point is still an estimate under the numbers you entered.";
+
+  const metrics = document.getElementById("metrics");
+  const rows = state.running ? [
+    ["RPM", Math.round(state.rpm).toLocaleString("en-US")],
+    ["OPR", num(state.opr, 3)],
+    ["AIR", num(state.mass_flow_kg_s, 3) + " kg/s"],
+    ["FUEL", num(state.fuel_flow_kg_s, 4) + " kg/s"],
+    ["FAR", num(state.fuel_air, 4)],
+    ["V EXIT", num(state.exit_velocity_m_s, 1) + " m/s"],
+    ["COMPRESSOR", num(state.compressor_power_w / 1000, 2) + " kW"],
+    ["TURBINE", num(state.turbine_power_w / 1000, 2) + " kW"],
+    ["T EXIT C", num(state.compressor_exit_k - 273.15, 1) + " °C"],
+    ["TIT", num(state.turbine_inlet_k - 273.15, 1) + " °C"],
+    ["NOZZLE", state.nozzle_choked ? "choked" : "unchoked"],
+    ["AFTERBURNER", "off"],
+  ] : [];
+  metrics.innerHTML = rows.map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`).join("");
+
+  const residuals = state.residuals;
+  const host = document.getElementById("residuals");
+  host.innerHTML = residuals ? [
+    ["MASS RESIDUAL", num(residuals.mass_flow_relative * 100, 2) + " %"],
+    ["SHAFT RESIDUAL", num(residuals.shaft_power_relative * 100, 2) + " %"],
+    ["ENERGY RESIDUAL", num(residuals.energy_relative * 100, 3) + " %"],
+  ].map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`).join("") : "";
+
+  const flags = state.flags || [];
+  document.getElementById("flags").textContent = flags.length ? "Flags: " + flags.join(", ") : "";
+
+  const body = document.getElementById("stations");
+  const stations = state.stations || [];
+  body.innerHTML = stations.map((row) => `<tr>
+    <td>${row.name}</td>
+    <td>${num(row.tt_k, 1)}</td><td>${num(row.tt_c, 1)}</td>
+    <td>${num(row.ts_k, 1)}</td><td>${num(row.ts_c, 1)}</td>
+    <td>${num(row.pt_kpa, 2)}</td><td>${num(row.ps_kpa, 2)}</td>
+    <td>${row.rotating ? Math.round(row.rpm).toLocaleString("en-US") : "not rotating"}</td>
+    <td>${num(row.mass_flow_kg_s, 3)}</td>
+    <td>${num(row.velocity_m_s, 1)}</td>
+    <td>${row.incidence_deg === null || row.incidence_deg === undefined ? "—" : num(row.incidence_deg, 1) + "°"}</td>
+  </tr>`).join("");
+
+  const notes = document.getElementById("notes");
+  const area = state.geometry ? Math.round(state.geometry.inlet_area_mm2) : "";
+  notes.innerHTML = [
+    state.nozzle,
+    state.fuel_map,
+    state.bleed,
+    state.interpretation,
+    state.geometry ? state.geometry.inlet_area_note + " Calculated area " + area + " mm²." : "",
+    "One shaft. The five dials are the five compressor stator rows, −20° to +20° from the CAD neutral. Positive swings the vane toward the positive tangential direction. Shaft rotation direction is not in the CAD, so the swirl sign is one of the required inputs.",
+    "The recorded build material is PLA for a display model. No running-engine material is on file.",
+  ].filter(Boolean).join("<br><br>");
+}
+
+function buildForm() {
+  if (formReady || !state) return;
+  const fields = document.getElementById("fields");
+  state.fields.forEach((field) => {
+    const label = document.createElement("label");
+    label.textContent = field.label + " (" + field.unit + ")";
+    let input;
+    if (field.key === "positive_delta_swirl") {
+      input = document.createElement("select");
+      ["", "1", "-1"].forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value === "" ? "unknown" : value;
+        input.appendChild(option);
+      });
+    } else {
+      input = document.createElement("input");
+      input.type = "number";
+      input.step = "any";
+      input.placeholder = "required";
+    }
+    input.dataset.key = field.key;
+    input.addEventListener("input", scheduleInputs);
+    label.appendChild(input);
+    fields.appendChild(label);
+  });
+  const limits = document.getElementById("limits");
+  state.limits.forEach((field) => {
+    const label = document.createElement("label");
+    label.textContent = field.label + " (" + field.unit + ")";
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "any";
+    input.placeholder = "blank = no flag";
+    input.dataset.key = field.key;
+    input.addEventListener("input", scheduleInputs);
+    label.appendChild(input);
+    limits.appendChild(label);
+  });
+  formReady = true;
 }
 
 async function poll() {
+  if (polling) return;
+  polling = true;
   try {
     const next = await (await fetch("/state")).json();
-    if (state && document.querySelector(".dials canvas:active")) next.vanes = state.vanes;
+    const dragging = document.querySelector(".dials canvas:active");
+    if (state && dragging) next.vanes = state.vanes;
+    if (state && document.activeElement === throttle) next.throttle = state.throttle;
     state = next;
-    paintReadout();
-  } catch (err) { /* server still starting */ }
+    buildForm();
+    paint();
+    drawDials();
+  } catch (err) {
+    document.getElementById("status").textContent = "The panel is not connected to the simulator.";
+  } finally {
+    polling = false;
+  }
 }
 function frame() {
-  phase += state ? state.rpm / 12500 * 0.35 : 0.05;
   draw();
-  drawDials();
   requestAnimationFrame(frame);
 }
 poll();
-setInterval(poll, 100);
+setInterval(poll, 400);
 requestAnimationFrame(frame);
 </script>
 </body>
