@@ -393,8 +393,8 @@ function paint() {
   const missing = state.missing || [];
   status.innerHTML = "<strong>" + state.message + "</strong>";
   document.getElementById("missing-count").textContent = missing.length
-    ? missing.length + " required values are still empty. Thrust stays blank until they are filled. Nothing here is prefilled from a design point."
-    : "All required inputs are set. A solved point is still an estimate under the numbers you entered.";
+    ? missing.length + " required values are empty. Thrust stays blank until they are filled."
+    : "These are the current inputs. A solved point is still an estimate. Throttle at 0% is fuel off.";
 
   const metrics = document.getElementById("metrics");
   const rows = state.running ? [
@@ -440,12 +440,13 @@ function paint() {
   const notes = document.getElementById("notes");
   const area = state.geometry ? Math.round(state.geometry.inlet_area_mm2) : "";
   notes.innerHTML = [
+    state.defaults_note,
     state.nozzle,
     state.fuel_map,
     state.bleed,
     state.interpretation,
     state.geometry ? state.geometry.inlet_area_note + " Calculated area " + area + " mm²." : "",
-    "One shaft. The five dials are the five compressor stator rows, −20° to +20° from the CAD neutral. Positive swings the vane toward the positive tangential direction. Shaft rotation direction is not in the CAD, so the swirl sign is one of the required inputs.",
+    "One shaft. The five dials are the five compressor stator rows, −20° to +20° from the CAD neutral. Positive swings the vane toward the positive tangential direction.",
     "The recorded build material is PLA for a display model. No running-engine material is on file.",
   ].filter(Boolean).join("<br><br>");
 }
@@ -472,6 +473,12 @@ function buildForm() {
       input.placeholder = "required";
     }
     input.dataset.key = field.key;
+    const starting = state.assumptions_used && state.assumptions_used[field.key] !== undefined
+      ? state.assumptions_used[field.key]
+      : (state.inputs && state.inputs[field.key]);
+    if (starting !== undefined && starting !== null && starting !== "") {
+      input.value = String(starting);
+    }
     input.addEventListener("input", scheduleInputs);
     label.appendChild(input);
     fields.appendChild(label);

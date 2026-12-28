@@ -77,6 +77,49 @@ FIELDS = (
     ("positive_delta_swirl", "Sign of +vane angle: +1 adds swirl with rotation, -1 against", "+1 or -1"),
 )
 
+# Starting values supplied for the panel. Fuel flow is an estimate from the inlet
+# annulus, Denver density, inlet Mach 0.4, and a fuel-air ratio near 0.018.
+# The inlet-guide angle is the CAD extrusion. 58 degrees is the nozzle-guide
+# trailing-edge angle. The vane-angle sign is a starting choice.
+DEFAULTS = {
+    "ambient_temperature_k": 277.7,
+    "ambient_pressure_pa": 83428.0,
+    "flight_speed_m_s": 0.0,
+    "fuel_lhv_j_kg": 43000000.0,
+    "fuel_flow_idle_kg_s": 0.013,
+    "fuel_flow_full_kg_s": 0.065,
+    "combustor_efficiency": 0.96,
+    "compressor_stage_efficiency": 0.82,
+    "turbine_stage_efficiency": 0.85,
+    "mechanical_efficiency": 0.98,
+    "inlet_total_pressure_loss": 0.02,
+    "combustor_total_pressure_loss": 0.05,
+    "stator_total_pressure_loss": 0.02,
+    "ngv_total_pressure_loss": 0.03,
+    "afterburner_total_pressure_loss": 0.03,
+    "nozzle_discharge_coefficient": 0.97,
+    "cp_cold_j_kgk": 1005.0,
+    "gamma_cold": 1.4,
+    "cp_hot_j_kgk": 1148.0,
+    "gamma_hot": 1.33,
+    "igv_exit_angle_deg": 0.0,
+    "ngv_exit_angle_deg": 58.0,
+    "incidence_half_efficiency_deg": 12.0,
+    "accessory_power_w": 0.0,
+    "positive_delta_swirl": 1.0,
+}
+DEFAULTS_NOTE = (
+    "The form starts from these defaults. The two fuel-flow numbers are estimates: "
+    "inlet annulus, Denver air density, an assumed inlet Mach number of 0.4, about 3.6 kg/s of air, "
+    "then a fuel-air ratio of about 0.018 at full throttle and about 20% of that just above idle. "
+    "The lower heating value is Jet-A, 43 MJ/kg. "
+    "The inlet guide vanes are extruded straight along the engine axis, so 0 degrees is the CAD exit angle. "
+    "58 degrees is the trailing-edge angle of the turbine nozzle guide vanes, which have a +6 degree stagger and heavy camber. "
+    "Shaft rotation is not recorded, so +1 for the vane-angle sign is only a starting choice. "
+    "Optional flags stay blank. This design has no recorded RPM or temperature limits. "
+    "A solved point remains an estimate."
+)
+
 LIMITS = (
     ("limit_max_rpm", "Maximum shaft speed, if you want an overspeed flag", "rpm"),
     ("limit_max_turbine_inlet_k", "Maximum turbine inlet temperature, if you want an overtemperature flag", "K"),
@@ -642,6 +685,7 @@ def solve(vanes: list[float], throttle: float, assumptions: dict) -> dict:
         "afterburner": "off",
         "bleed": "Cooling and bleed are unknown and are taken as zero in any estimate.",
         "fuel_map": "Above 0% throttle, fuel flow = idle + throttle × (full − idle). At 0%, fuel is off.",
+        "defaults_note": DEFAULTS_NOTE,
     }
     if missing:
         return {
@@ -797,7 +841,7 @@ class SimServer:
         self.lock = threading.Lock()
         self.vanes = [0.0, 0.0, 0.0, 0.0, 0.0]
         self.throttle = 0.0
-        self.assumptions: dict = {}
+        self.assumptions: dict = dict(DEFAULTS)
         self.cache_key = None
         self.cache_value = None
 
@@ -811,6 +855,7 @@ class SimServer:
                 "vanes": list(self.vanes),
                 "throttle": self.throttle,
                 "geometry": geometry_summary(),
+                "inputs": dict(self.assumptions),
                 "fields": [{"key": key, "label": label, "unit": unit} for key, label, unit in FIELDS],
                 "limits": [{"key": key, "label": label, "unit": unit} for key, label, unit in LIMITS],
                 **self.cache_value,
@@ -842,6 +887,11 @@ def self_test() -> None:
     blocked = solve([0, 0, 0, 0, 0], 1.0, {})
     if blocked["ok"] or len(blocked["missing"]) != len(FIELDS):
         raise SystemExit("solver reported a result with no inputs")
+    if set(DEFAULTS) != {key for key, _label, _unit in FIELDS} or missing_fields(DEFAULTS):
+        raise SystemExit("panel defaults do not cover every required input")
+    fuel_off_defaults = solve([0, 0, 0, 0, 0], 0.0, DEFAULTS)
+    if fuel_off_defaults["running"] or "fuel is off" not in fuel_off_defaults["message"]:
+        raise SystemExit("default inputs at zero throttle were reported as running")
     # Internal bookkeeping values only. They are not a design point and are not loaded into the panel.
     trial = {
         "ambient_temperature_k": 288.15,

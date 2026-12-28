@@ -57,6 +57,7 @@ CAD for the display model, in millimeters. These files are geometry only. They d
 | Path | Contents |
 | --- | --- |
 | `Hardware/turbojet_five_stage_full_engine_parts/turbojet_five_stage_full_engine.stl` | Full engine mesh. Extent about X −117 to 127 mm, Y −117 to 165 mm, Z −20.2 to 604.2 mm. |
+| `Hardware/turbojet_five_stage_closed.stl` | Full closed engine, 483,644 triangles. Extent X ±116.7 mm, Y −117 to 165 mm, Z −20.2 to 605.8 mm (626.0 mm overall). The nozzle petals are still open: inner radius about 72 mm, 144 mm exit. |
 | `Hardware/turbojet_five_stage_full_engine_parts/parts/` | The same engine split into 1,802 separate STL bodies, named `part_####.stl`. |
 | `Hardware/jetenginer.zip` | Front half only, file `turbojet_five_stage_vane_control_front.stl` inside the zip. It runs from the inlet to the combustor shaft joint at Z = 337.4 mm. |
 | `Hardware/assembled_neutral_vbladecontrol.stl` | One compressor stator-control stage at the CAD neutral angle. Axial length 65.2 mm. |
