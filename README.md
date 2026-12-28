@@ -4,10 +4,6 @@ https://github.com/user-attachments/assets/1c08eb03-c758-4721-90af-cac1b1f4a463
 
 Beethoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
 
-![Cutaway of the cleaned combined Beethoven No. 8 engine](docs/images/new_engine_cutaway.png)
-
-*Cutaway of the cleaned combined assembly, before the final overlap fixes shown below.*
-
 ## Listen
 
 [Play Beethoven, Symphony No. 8, first movement](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/)
@@ -49,6 +45,8 @@ The placement was compared with the radial spray bars in NACA RM E55L12. Scaling
 The [preliminary fuel proposal](Hardware/today/fuel_system_proposal_page6.png) compared three fuel configurations inspired by the PW4062. It recommended building the electric-pump, single-ring configuration first as a bench prototype because it needed minimal custom machining and avoided rear power take-off fuel-seal risk. A staged dual-manifold configuration was proposed as a later step to improve fuel turndown across the variable stator range. That proposal assumed Jet-A or kerosene. The C++ simulation uses Jet-A defaults.
 
 ## Ignition
+
+The afterburner ignition is a triethylborane (TEB) spray system, chosen for that section and built as two bolt-in injectors on the casing. The main combustor uses the same two bolt-in TEB igniters, matching the afterburner.
 
 Both the main combustor and the afterburner have two opposite bolt-in TEB igniter injectors. Each injector has an external feed fitting and a hollow stem that passes through the casing. A curved flange with four M3 bolts mounts it to the casing.
 
