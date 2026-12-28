@@ -4,7 +4,7 @@
 
 Beatoven No. 8, made by Colton Sullivan. Open-source station model of this five-stage turbojet. The moving parts in the model are the five compressor stator rows: variable stator vanes, from −20° to +20° off the CAD neutral.
 
-The banner print says “variable-pitch blade control.” The build video uses that same name. In this model those controls are the stator vanes, not the rotor blades.
+The build video uses the name “variable-pitch blade control.” In this model those controls are the stator vanes, not the rotor blades.
 
 Build video: [Turbojet Engine with Variable-Pitch Blade Control](https://www.youtube.com/watch?v=ft06jlz_BXk)
 
