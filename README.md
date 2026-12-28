@@ -2,6 +2,11 @@ https://github.com/user-attachments/assets/1c08eb03-c758-4721-90af-cac1b1f4a463
 
 # Beethoven No. 8
 
+Beethoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
+
+![Cutaway of the cleaned combined Beethoven No. 8 engine](docs/images/new_engine_cutaway.png)
+
+*Cutaway of the cleaned combined assembly, before the final overlap fixes shown below.*
 
 ## Listen
 
@@ -9,92 +14,120 @@ https://github.com/user-attachments/assets/1c08eb03-c758-4721-90af-cac1b1f4a463
 
 The recording is the public-domain Musopen performance of Symphony No. 8 in F major, Op. 93, I. Allegro vivace e con brio, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._8_in_f_major,_op._93_-_i._allegro_vivace_e_con_brio.ogg). Browsers do not start sound until a visitor clicks. On that page, use **Play Symphony No. 8**, or click anywhere on the page.
 
-![Beethoven No. 8](Hardware/images/beethoven_no8_banner.png)
+## Current engine
 
-Beethoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
+The [current combined assembly](Hardware/assembly/turbojet_complete_assembly_fixed.stl) includes the inlet diffuser, the compressor with its fuel system and igniters, the hot end with afterburner fuel and igniters, the outside-tube bypass casing, and the rotating bypass sleeve in the open position. This revision fixed the remaining overlaps between the stator control rings and the bypass tubes, between the main combustor igniters and the bypass tubes, and between the peace-sign fuel mount and the turbine shaft and front bearing hub.
 
-The build video uses the name "variable-pitch blade control." In this model those controls are the stator vanes, not the rotor blades.
+![Side views of the fixed combined turbojet assembly](Hardware/assembly/assembly_fixed_side_views.png)
+
+Six external bypass tubes carry air from after compressor stage 4 to the return after the last turbine rotor. Turning the rotating sleeve by 15° closes the bypass inlets.
+
+Details are in the [assembly notes](Hardware/assembly/README.md).
+
+## Fuel
+
+### Main combustor fuel
+
+The main fuel ring sits behind the fifth compressor stage, at Z = 355 mm and a centerline radius of 65 mm. A side feed line and inlet fitting supply the 5 mm ring, and eight nozzles spaced 45° apart point downstream into the annular flow path.
+
+The ring was first held only by its side feed line. Three small saddle clamps were then added and rejected. The replacement is a peace-sign support: three thin crossbars, one straight up at 90° and two down and outward at 225° and 315°. Two matching halves, one upstream and one downstream of the ring, hold it in semicircular grooves. Each crossbar is 1.6 mm thick, presenting a narrow edge to the flow. See the [fuel rail mount notes](Compressor/FUEL_RAIL_MOUNT_CHANGE.md).
+
+![Main combustor fuel ring, nozzles, and peace-sign support](Compressor/peacesign_isometric.png)
+
+In the current assembly, the back of this support is opened around the turbine shaft and front bearing hub, and clearance holes were cut through the casing for the fuel feeds.
+
+### Afterburner fuel
+
+A separate external manifold supplies twelve radial spray bars, 30° apart, near the front of the afterburner. Each bar has six 1.0 mm orifices facing downstream. The bars sit between the inlet struts at Z = 505 mm, 100 mm upstream of the flame holder.
+
+The placement was compared with the radial spray bars in NACA RM E55L12. Scaling that report's distance to this engine put the spray bars inside the turbine, so they were placed near the front of the afterburner instead. See the [spray-bar notes](Hardware/fuel-ignition/afterburner_spraybars.txt).
+
+![Afterburner radial spray bars and external fuel manifold](Hardware/fuel-ignition/afterburner_spraybars.png)
+
+### Preliminary fuel proposal
+
+The [preliminary fuel proposal](Hardware/today/fuel_system_proposal_page6.png) compared three fuel configurations inspired by the PW4062. It recommended building the electric-pump, single-ring configuration first as a bench prototype because it needed minimal custom machining and avoided rear power take-off fuel-seal risk. A staged dual-manifold configuration was proposed as a later step to improve fuel turndown across the variable stator range. That proposal assumed Jet-A or kerosene. The C++ simulation uses Jet-A defaults.
+
+## Ignition
+
+Both the main combustor and the afterburner have two opposite bolt-in TEB igniter injectors. Each injector has an external feed fitting and a hollow stem that passes through the casing. A curved flange with four M3 bolts mounts it to the casing.
+
+- **Main combustor:** The injectors are at Z = 351.5 mm. Their outlets point inward and downstream toward the main fuel nozzle tips. They were first placed at 60° and 240°, where they sat on the bypass tubes. Cutting clearance holes there would have opened the bypass, so in the current assembly both were turned to 150° and 330°, 30° away from the bypass tubes, while still reaching the combustor.
+- **Afterburner:** The injectors are at Z = 530 mm, 25 mm downstream of the spray bars and midway between neighboring inlet struts. Their outlets point inward and upstream toward the fuel spray.
+
+The main combustor igniters use the same bolt-in arrangement as the afterburner igniters. Their flanges are narrower, 23 mm instead of 26 mm, to give the lower flange more clearance to the bottom mounting foot.
+
+![Main combustor TEB igniters in their original 60° and 240° positions](Hardware/fuel-ignition/main_combustor_igniters.png)
+
+*The main combustor image above shows the igniters before they were moved to 150° and 330°. The close-ups in the [variable vane section](#variable-stator-vane-pitch) show the current positions.*
+
+![Afterburner TEB igniters downstream of the spray bars](Hardware/fuel-ignition/afterburner_igniters.png)
+
+The fuel and ignition hardware is a geometric concept. Fuel flow, mixing, and combustion of these parts have not been analyzed. See the [main combustor igniter notes](Hardware/fuel-ignition/main_combustor_igniters.txt) and [afterburner igniter notes](Hardware/fuel-ignition/afterburner_igniters.txt).
+
+## Variable stator vane pitch
+
+Each of the five compressor stages has a rotor followed by a row of 24 variable stator vanes. Each row has its own control. A side hand lever turns a 12-tooth pinion, which turns an external unison ring through an 8.5:1 gear ratio. The unison ring moves two-arm linkages connected to capstan drums on the vane spindles, so all 24 vanes in a row pivot together. The five rows can be set independently from −20° to +20° relative to the neutral CAD position.
+
+Changing the vane angle changes the direction and swirl of the air leaving that stator row. This changes the incidence on the following compressor rotor, the flow turning, the stage work, and the flow capacity.
+
+The compressor rotor blades, turbine rotor blades, inlet guide vanes, and turbine nozzle guide vanes are fixed pitch. The build video uses the name "variable-pitch blade control." In this model those controls are the stator vanes, not the rotor blades.
+
+![Close-ups of the stator control rings, relocated main igniters, and relieved fuel mount](Hardware/assembly/assembly_fixed_closeups.png)
+
+In the current assembly, the stage 4 and stage 5 stator control rings, linkage pins, and levers were left uncut. The bypass collectors and tubes were rerouted around them instead, and the reported overlap between the compressor and the bypass tubes is 0 mm³.
 
 Build video: [Turbojet Engine with Variable-Pitch Blade Control](https://www.youtube.com/watch?v=ft06jlz_BXk)
 
-## Today
+## Simulation
 
-The engine is packaged in three folders: [Hardware](Hardware/), [Compressor](Compressor/), and [Combustion](Combustion/).
+The [C++ simulation](Hardware/SIMULATION/) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
 
-<table>
-<tr>
-<td align="center" width="50%"><img src="Combustion/renders/02_assembled_top_cutaway.png" alt="Revised hot side, top cutaway"><br><b>Perforated liner</b><br>Top cutaway of the revised hot side. The gold liner is the perforated wall.</td>
-<td align="center" width="50%"><img src="Combustion/renders/04_flame_holder_iso.png" alt="V-gutter flame holder and centerbody"><br><b>V-gutter flame holder</b><br>The flame holder and centerbody, seen from upstream.</td>
-</tr>
-<tr>
-<td align="center"><img src="Combustion/renders/03_flame_holder_end_view.png" alt="Flame holder end view"><br><b>Flame holder, end view</b><br>Looking upstream at the V-gutters.</td>
-<td align="center"><img src="Combustion/renders/01_assembled_side.png" alt="Revised hot side, side view"><br><b>Revised hot side</b><br>Side view, with the afterburning nozzle open.</td>
-</tr>
-</table>
+![C++ simulator panel at 100% throttle with the afterburner lit](Hardware/SIMULATION/panel_cpp.png)
 
-### Where it stands
+*The panel at 100% main throttle with the afterburner lit and all five stators at 0°.*
 
-- The revised afterburner has V-gutter flame holders and perforated sides.
-- The simulation does not report thrust with the inputs it ships with. We have to come back and fix that.
-- After the fuel system is fixed, the next additions are air bleed-off and an auxiliary power unit.
+The simulation ships with Denver atmospheric defaults and Jet-A fuel assumptions. It treats the turbine nozzle guides as full-span guides. The display CAD leaves the passage inside the 66 mm guide radius open; modeling that opening as an unguided bypass would stop the turbine from driving the compressor. The results are calculated estimates under the model's assumptions, not measured engine results. In the built-in test cases, the stationary dry and afterburning cases and the vane-angle cases converge. The case at 100% throttle with the afterburner lit at Mach 1.5 does not find a steady-state shaft balance.
+
+### Run
+
+Linux or macOS, with a C++17 compiler and `make`.
+
+```bash
+git clone https://github.com/RushGrok/JetEngineDesignProjectOpenSource.git
+cd JetEngineDesignProjectOpenSource
+make -C Hardware/SIMULATION
+Hardware/SIMULATION/turbojet_sim
+```
+
+Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). Use `--port 8766` to choose another port.
+
+On a Mac you can also double-click `Hardware/SIMULATION/Run Turbojet Sim.command`, which builds and starts the simulator.
+
+Run the built-in test cases with:
+
+```bash
+make -C Hardware/SIMULATION test
+```
+
+Stop the panel with Ctrl+C.
+
+## Where it stands
+
+- The revised afterburner has V-gutter flame holders and a perforated liner.
+- The stage 4 and stage 5 rotors are different. That difference is noted for the next revision.
+- An auxiliary power unit remains a planned addition.
 - The engine was split by stage so detailed work fits the detail window.
 
-Notes on this packaging are in [NOTES.md](NOTES.md).
+Earlier packaging notes are in [NOTES.md](NOTES.md).
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| [`Hardware/`](Hardware/) | Whole-engine files, renders, the simulator, and the other downloads from today |
-| [`Compressor/`](Compressor/) | Compression side, from the inlet to the cut at Z = 365.3 mm |
-| [`Combustion/`](Combustion/) | Revised hot side, from that cut through the nozzle |
-
-## Run
-
-Python 3.9 or newer. No extra packages.
-
-```bash
-git clone https://github.com/RushGrok/JetEngineDesignProjectOpenSource.git
-cd JetEngineDesignProjectOpenSource
-python3 Hardware/SIMULATION/turbojet_sim.py
-```
-
-Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The server does not open a browser unless you pass `--open`.
-
-On a Mac you can also double-click `Hardware/SIMULATION/Run Turbojet Sim.command`.
-
-```bash
-python3 Hardware/SIMULATION/turbojet_sim.py --self-test
-```
-
-Stop the panel with Ctrl+C.
-
-## Simulation
-
-![Simulator panel at 50% throttle](Hardware/SIMULATION/panel.png)
-
-The shot is at 50% throttle with all five stators at 0°. The defaults are filled in, and the thrust figure is blank.
-
-The simulation does not currently find a steady point for these defaults. The turbine nozzle guides end at a radius of 66 mm, the inner stream stays open, and shaft power does not balance, so thrust is withheld. This is unfinished and still needs a fix.
-
-## Gallery
-
-<table>
-<tr>
-<td align="center"><img src="Hardware/images/beethoven_no8_exterior.png" width="220" alt="Closed engine"><br>Closed engine</td>
-<td align="center"><img src="Hardware/images/beethoven_no8_top.png" width="220" alt="Top view"><br>Top view</td>
-<td align="center"><img src="Hardware/images/beethoven_no8_stages.png" width="220" alt="Compressor and turbine stages"><br>Compressor and turbine stages</td>
-</tr>
-<tr>
-<td align="center"><img src="Hardware/images/beethoven_no8_compressor.png" width="220" alt="Compressor rotor"><br>Compressor rotor</td>
-<td align="center"><img src="Hardware/images/beethoven_no8_turbine.png" width="220" alt="Turbine rotor"><br>Turbine rotor</td>
-<td align="center"><img src="Hardware/images/beethoven_no8_exhaust.png" width="220" alt="Exhaust nozzle"><br>Exhaust nozzle</td>
-</tr>
-</table>
-
-![Variable stator vane control](Hardware/images/beethoven_no8_vane_control.png)
-
-Variable stator vane control at the CAD neutral, 0°.
+| [Hardware](Hardware/) | Whole-engine files, the [combined assembly](Hardware/assembly/), [fuel and ignition details](Hardware/fuel-ignition/), and the [C++ simulator](Hardware/SIMULATION/) |
+| [Compressor](Compressor/) | Compression side, from the inlet to the cut at Z = 365.3 mm |
+| [Combustion](Combustion/) | Revised hot side, from that cut through the nozzle |
 
 ## License
 
