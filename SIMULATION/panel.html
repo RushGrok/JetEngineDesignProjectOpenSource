@@ -243,13 +243,77 @@
     </section>
   </div>
 </main>
-<audio id="player" src="/audio/beethoven_symphony_no8_mvt1.mp3" preload="auto"></audio>
+<audio id="player" preload="auto"></audio>
 <script>
 const $ = (id) => document.getElementById(id);
 const vanes = [0, 0, 0, 0, 0];
 let ignition = false;
 let last = null;
 let timer = null;
+let wasmModule = null;
+let solverReady = null;
+
+function audioCandidates() {
+  return [
+    "audio/beethoven_symphony_no8_mvt1.mp3",
+    "../audio/beethoven_symphony_no8_mvt1.mp3",
+    "../docs/audio/beethoven_symphony_no8_mvt1.mp3",
+    "/audio/beethoven_symphony_no8_mvt1.mp3"
+  ];
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function initSolver() {
+  const wasmScripts = ["turbojet_sim.js", "web/turbojet_sim.js"];
+  for (const src of wasmScripts) {
+    try {
+      await loadScript(src);
+      if (typeof createTurbojetSim === "function") {
+        wasmModule = await createTurbojetSim();
+        return "wasm";
+      }
+    } catch (err) {}
+  }
+  return "http";
+}
+
+async function solveRequest(body) {
+  if (wasmModule) {
+    const json = wasmModule.ccall("sim_solve_json", "string", ["string"], [JSON.stringify(body)]);
+    return JSON.parse(json);
+  }
+  const res = await fetch("/api/sim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+async function specRequest() {
+  if (wasmModule) {
+    return JSON.parse(wasmModule.ccall("sim_spec_json", "string", [], []));
+  }
+  const res = await fetch("/api/spec");
+  return res.json();
+}
+
+function pickAudio() {
+  const player = $("player");
+  const candidates = audioCandidates();
+  let index = 0;
+  const tryNext = () => {
+    if (index >= candidates.length) return;
+    player.src = candidates[index++];
+  };
+  player.addEventListener("error", tryNext);
+  tryNext();
+}
 
 function num(id) {
   const v = Number($(id).value);
@@ -738,9 +802,9 @@ function render(data) {
 }
 
 async function run() {
+  await solverReady;
   const t0 = performance.now();
-  const res = await fetch("/api/sim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
-  const data = await res.json();
+  const data = await solveRequest(payload());
   data._ms = performance.now() - t0;
   render(data);
 }
@@ -930,17 +994,21 @@ new ResizeObserver(()=>{
 requestAnimationFrame(animateFlow);
 
 buildDials();
-fetch("/api/spec").then(r => r.json()).then(spec => {
+solverReady = initSolver();
+solverReady.then(() => specRequest()).then(spec => {
   $("notes").innerHTML = (spec.geometry_notes || []).map(n => "<li>" + n + "</li>").join("")
     + "<li>Model defaults used so the shaft can balance: incidence half-efficiency 60°, main fuel 0.020 kg/s at idle to 0.038 kg/s at full throttle, afterburner fuel 0.025 kg/s at 100% AB throttle. The earlier 0.013 / 0.065 kg/s fuel schedule and 12° incidence half-width do not produce a physical steady state on this geometry.</li>"
     + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
-    + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>";
+    + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>"
+    + "<li>Known limitation: 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.</li>";
 }).catch(() => {});
 run();
 
+pickAudio();
 const player = $("player");
 const musicBtn = $("music");
 function syncMusic() { musicBtn.textContent = player.paused ? "Play" : "Pause"; }
+musicBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
 musicBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   if (player.paused) player.play().catch(() => {});
