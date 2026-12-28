@@ -116,6 +116,21 @@ In the current assembly, the stage 4 and stage 5 stator control rings, linkage p
 
 Build video: [Turbojet Engine with Variable-Pitch Blade Control](https://www.youtube.com/watch?v=ft06jlz_BXk)
 
+
+## Turbine blades
+
+![Turbine stage 1 rotor with 30 rooted blades](Hardware/turbine-blades/turbine_stage1_rotor.png)
+
+The three turbine rotors use the rooted turbo-blade shape that was already on the compressor rotors. Each turbine rotor has 30 of those blades, spaced 12° apart, set into the disk. Stage 3 is mirrored along the engine axis and shifted aft so the blades clear the nozzle-guide trailing edges, and its radial size is reduced 1.5% so the swept tips clear the shroud.
+
+![The curved dovetail root used on the turbine blades](Hardware/turbine-blades/blade_root_closeup.png)
+
+The root is a curved dovetail. It follows the cambered root chord, with a waisted shank between the lower dovetail and the hub collar. A separate three-lobe fir-tree root was modeled for a stage 3 exhaust blade, but the blades on the three turbine rotors use this curved dovetail.
+
+![The rooted turbo blade, showing the twist from root to tip](Hardware/turbine-blades/blade_isometric.png)
+
+On that blade, the stagger from the engine axis is 12° at the root and 70° at the tip, a twist of 58°. The chord grows from 23.5 mm at the root to 45.0 mm at the tip.
+
 ## Simulation
 
 The [C++ simulation](Hardware/SIMULATION/) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
