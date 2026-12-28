@@ -94,6 +94,8 @@ turbojet::SimInput parse_sim_input(const std::string& body) {
     extract_bool(body, "ab_ignition", in.ab_ignition);
     extract_number(body, "ab_throttle_pct", in.ab_throttle_pct);
     extract_number(body, "ab_throttle", in.ab_throttle_pct);
+    extract_bool(body, "nozzle_manual", in.nozzle_manual);
+    extract_number(body, "nozzle_area_mm2", in.nozzle_area_mm2);
 
     auto& a = in.assumptions;
     extract_number(body, "ambient_temperature_k", a.ambient_temperature_k);
@@ -324,6 +326,42 @@ int run_self_test() {
         } else {
             std::cout << "Zero-value safety test PASSED (" << std::fixed << std::setprecision(1)
                       << r.thrust_n << " N at " << std::setprecision(0) << r.rpm << " RPM)\n";
+        }
+    }
+
+    {
+        turbojet::SimInput dry;
+        dry.throttle_pct = 100.0;
+        auto dry_r = turbojet::solve(dry);
+        turbojet::SimInput ab;
+        ab.throttle_pct = 100.0;
+        ab.ab_ignition = true;
+        ab.ab_throttle_pct = 100.0;
+        auto ab_r = turbojet::solve(ab);
+        turbojet::SimInput manual = ab;
+        manual.nozzle_manual = true;
+        manual.nozzle_area_mm2 = 11000.0;
+        auto man_r = turbojet::solve(manual);
+        bool auto_ok = dry_r.ok && std::abs(dry_r.nozzle_area_mm2 - 13685.0) < 0.1
+            && ab_r.ok && std::abs(ab_r.nozzle_area_mm2 - 19113.0) < 0.1
+            && !dry_r.nozzle_manual && !ab_r.nozzle_manual;
+        bool manual_ok = man_r.nozzle_manual && std::abs(man_r.nozzle_area_mm2 - 11000.0) < 0.1;
+        if (!auto_ok || !manual_ok) {
+            ++failures;
+            std::cout << "Nozzle area control test FAILED"
+                      << " dryA=" << dry_r.nozzle_area_mm2
+                      << " abA=" << ab_r.nozzle_area_mm2
+                      << " manA=" << man_r.nozzle_area_mm2
+                      << " man_ok=" << man_r.ok
+                      << " man_status=" << man_r.status << "\n";
+        } else {
+            std::cout << "Nozzle area control test PASSED (auto dry "
+                      << std::fixed << std::setprecision(0) << dry_r.nozzle_area_mm2
+                      << " mm^2, auto AB " << ab_r.nozzle_area_mm2
+                      << " mm^2, manual " << man_r.nozzle_area_mm2
+                      << " mm^2, manual choked=" << (man_r.nozzle_choked ? "yes" : "no")
+                      << ", manual exit Mach " << std::setprecision(2) << man_r.exit_mach
+                      << ")\n";
         }
     }
 
