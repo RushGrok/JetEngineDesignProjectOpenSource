@@ -1,6 +1,8 @@
 # Jet Engine Design Project
 
-Open-source station model of a five-stage variable-vane turbojet. The panel shows the cutaway, five compressor-stator dials, a fuel throttle, and a station table.
+![Beatoven No. 8](Hardware/images/beatoven_no8_banner.png)
+
+Beatoven No. 8, made by Colton Sullivan. Open-source station model of this five-stage variable-vane turbojet. The panel shows the cutaway, five compressor-stator dials, a fuel throttle, and a station table.
 
 The geometry is a 3D-printable display model. This program does not contain measured cycle data. Thrust stays blank until the missing fuel, gas, loss, and angle inputs are entered. A solved point is labeled an estimate.
 
@@ -59,6 +61,25 @@ CAD for the display model, in millimeters. These files are geometry only. They d
 | `Hardware/jetenginer.zip` | Front half only, file `turbojet_five_stage_vane_control_front.stl` inside the zip. It runs from the inlet to the combustor shaft joint at Z = 337.4 mm. |
 | `Hardware/assembled_neutral_vbladecontrol.stl` | One compressor stator-control stage at the CAD neutral angle. Axial length 65.2 mm. |
 | `Hardware/turbo_blade.stl` | Unscaled replacement compressor blade. Bounding size about 29 × 41 × 85 mm. |
+| `Hardware/images/` | Rendered views of Beatoven No. 8. |
+
+![Closed engine](Hardware/images/beatoven_no8_exterior.png)
+
+![Top view](Hardware/images/beatoven_no8_top.png)
+
+![Side cutaway](Hardware/images/beatoven_no8_side_cutaway.png)
+
+![Compressor and turbine stages](Hardware/images/beatoven_no8_stages.png)
+
+![Compressor rotor](Hardware/images/beatoven_no8_compressor.png)
+
+![Variable stator vane control](Hardware/images/beatoven_no8_vane_control.png)
+
+![Turbine rotor](Hardware/images/beatoven_no8_turbine.png)
+
+![Exhaust nozzle](Hardware/images/beatoven_no8_exhaust.png)
+
+![Made by Colton Sullivan](Hardware/images/beatoven_no8_stamp.png)
 
 ## License
 
