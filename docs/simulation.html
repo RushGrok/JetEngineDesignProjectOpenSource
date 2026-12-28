@@ -127,6 +127,29 @@
   #ab { accent-color:#c2410c; }
   .ticks { display:flex; justify-content:space-between; color:#334155; font-size:11px; }
   #ignition { width:100%; padding:10px 12px; font-size:14px; font-weight:750; border:1px solid #c2410c; background:#fff; color:#9a3412; }
+  .startup-panel { background:#ecfdf5; border-color:#34d399; }
+  .startup-panel h2 { color:#065f46; }
+  #startup { width:100%; padding:10px 12px; font-size:14px; font-weight:750; border:1px solid #047857; background:#fff; color:#065f46; }
+  #startup[disabled] { opacity:.7; cursor:wait; }
+  .startup-step { margin:8px 0 0; font-size:12px; color:#065f46; min-height:2.4em; }
+  .nozzle-panel { background:#f8fafc; border-color:#64748b; }
+  .nozzle-panel h2, .nozzle-panel .control-heading strong { color:#1e293b; }
+  .nozzle-panel .control-heading strong { font-size:20px; white-space:nowrap; }
+  #nozzle { accent-color:#334155; }
+  .nozzle-mode { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #94a3b8; color:#334155; }
+  .nozzle-mode.manual { background:#e2e8f0; border-color:#334155; }
+  #nozzle-auto { width:100%; margin-top:8px; padding:8px 12px; font-size:13px; font-weight:700; border:1px solid #64748b; background:#fff; color:#1e293b; }
+  #ignition-flash {
+    position:absolute; z-index:6; pointer-events:none; width:92px; height:92px; margin:-46px 0 0 -46px;
+    border-radius:50%; background:radial-gradient(circle, #fff7cc 0%, #ffb703 28%, #f97316 52%, rgba(249,115,22,0) 72%);
+    box-shadow:0 0 28px 10px rgba(251,146,60,.75); opacity:0; transform:scale(.35);
+  }
+  #ignition-flash.show { animation: ignition-pop .9s ease-out; }
+  @keyframes ignition-pop {
+    0% { opacity:0; transform:scale(.25); }
+    25% { opacity:1; transform:scale(1.15); }
+    100% { opacity:0; transform:scale(1.7); }
+  }
   .ab-slider-label { display:flex; justify-content:space-between; align-items:center; margin-top:11px; font-size:13px; font-weight:650; color:#7c2d12; }
   .ab-state { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #fdba74; color:#7c2d12; }
   .lit { background:#ffedd5 !important; border-color:#c2410c !important; color:#9a3412 !important; }
@@ -200,6 +223,20 @@
         <input id="ab" type="range" min="0" max="100" step="1" value="0" aria-label="Afterburner throttle">
         <div class="ticks"><span>Off</span><span>50%</span><span>Full</span></div>
       </div>
+      <div class="control-panel startup-panel">
+        <div class="control-heading"><h2>Startup</h2><span class="ab-state" id="startup-state">READY</span></div>
+        <p class="control-help">Starts at zero throttle, then shows fuel ignition, stator motion, spool-up, and afterburner to max thrust</p>
+        <button id="startup" type="button">Start Engine</button>
+        <p class="startup-step" id="startup-step">Idle. Press Start Engine to run the sequence on the panel.</p>
+      </div>
+      <div class="control-panel nozzle-panel">
+        <div class="control-heading"><h2><label for="nozzle">Nozzle throat area</label></h2><strong id="nozzle-val">13685 mm²</strong></div>
+        <p class="control-help">Automatic dry and afterburner areas stay in charge until this slider is moved. Manual mode overrides the solver area.</p>
+        <div class="ab-slider-label"><span>Throat area</span><span class="nozzle-mode" id="nozzle-mode">AUTO</span></div>
+        <input id="nozzle" type="range" min="8000" max="22000" step="1" value="13685" aria-label="Nozzle throat area in square millimeters">
+        <div class="ticks"><span>8000</span><span>13685 dry</span><span>19113 AB</span><span>22000</span></div>
+        <button id="nozzle-auto" type="button">Use automatic nozzle</button>
+      </div>
       <h2>Inputs</h2>
       <label class="pill"><span>Ambient temperature</span><input id="ambient_temperature_k" inputmode="decimal" value="277.7"><em>K</em></label>
       <label class="pill"><span>Ambient pressure</span><input id="ambient_pressure_pa" inputmode="decimal" value="83428"><em>Pa</em></label>
@@ -222,6 +259,7 @@
             <div id="stagechips" class="chip-row bottom"></div>
             <svg id="station-arrows" aria-hidden="true"></svg>
             <div id="bead-tip" hidden></div>
+            <div id="ignition-flash" hidden></div>
           </div>
         </div>
         <div class="legend"><span>Airflow color · Mach 0</span><div style="flex:1"><div class="bar" style="width:100%"></div><div style="display:flex;justify-content:space-between;margin-top:2px"><span></span><span>Mach 1</span><span>Mach 2</span></div></div></div>
@@ -252,6 +290,9 @@ let last = null;
 let timer = null;
 let wasmModule = null;
 let solverReady = null;
+let nozzleManual = false;
+let startupRunning = false;
+let startupToken = 0;
 
 function audioCandidates() {
   return [
@@ -325,6 +366,8 @@ function payload() {
     vanes_deg: vanes.slice(),
     ab_ignition: ignition,
     ab_throttle_pct: Number($("ab").value),
+    nozzle_manual: nozzleManual,
+    nozzle_area_mm2: nozzleManual ? Number($("nozzle").value) : 0,
     ambient_temperature_k: num("ambient_temperature_k"),
     ambient_pressure_pa: num("ambient_pressure_pa"),
     flight_speed_m_s: num("flight_speed_m_s"),
@@ -763,7 +806,7 @@ function buildDials() {
       drawDial(canvas, vanes[i]);
       schedule();
     };
-    range.addEventListener("input", sync);
+    range.addEventListener("input", () => { if (!startupRunning) sync(); });
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       range.value = Math.max(-20, Math.min(20, Number(range.value) + (e.deltaY < 0 ? 0.5 : -0.5)));
@@ -784,6 +827,7 @@ function render(data) {
   else { ign.textContent = "Ignite Afterburner"; ign.className = "toggle"; $("ab-state").textContent="OFF"; }
   ign.setAttribute("aria-pressed", String(ignition));
   updateAfterburnerSound(!!data.ab_lit);
+  syncNozzleReadout(data);
   const metrics = [
     ["RPM", fmt(data.rpm, 0)],
     ["Air flow", fmt(data.air_mass_flow_kg_s, 2) + " kg/s"],
@@ -792,7 +836,9 @@ function render(data) {
     ["OPR", fmt(data.opr, 2)],
     ["TIT", fmt((data.tit_k || 0) - 273.15, 0) + " °C"],
     ["EGT", fmt((data.egt_k || 0) - 273.15, 0) + " °C"],
-    ["Exit Mach", fmt(data.exit_mach, 2)]
+    ["Exit Mach", fmt(data.exit_mach, 2)],
+    ["Nozzle area", fmt(data.nozzle_area_mm2, 0) + " mm²"],
+    ["Nozzle", data.nozzle_choked ? "Choked" : "Unchoked"]
   ];
   $("metrics").innerHTML = metrics.map(([k, v]) => '<div class="metric"><span>' + k + '</span><b>' + v + '</b></div>').join("");
   $("stations").innerHTML = (data.stations || []).map(s =>
@@ -809,12 +855,173 @@ async function run() {
   render(data);
 }
 function schedule() {
+  if (startupRunning) return;
   clearTimeout(timer);
   timer = setTimeout(() => run().catch(err => { $("status").textContent = String(err); }), 40);
 }
 
+function waitMs(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function setThrottle(pct) {
+  $("throttle").value = String(pct);
+  $("throttle-val").textContent = pct + "%";
+}
+
+function setAbThrottle(pct) {
+  $("ab").value = String(pct);
+  $("ab-val").textContent = pct + "%";
+}
+
+function setVaneAngle(i, angle) {
+  vanes[i] = angle;
+  const dial = $("dials").children[i];
+  if (!dial) return;
+  dial.querySelector("input").value = String(angle);
+  dial.querySelector(".val").textContent = angle.toFixed(1) + "°";
+  drawDial(dial.querySelector("canvas"), angle);
+}
+
+function setAllVanes(angles) {
+  for (let i = 0; i < 5; i++) setVaneAngle(i, angles[i]);
+}
+
+function syncNozzleReadout(data) {
+  const area = data && Number.isFinite(data.nozzle_area_mm2) ? data.nozzle_area_mm2 : Number($("nozzle").value);
+  $("nozzle-val").textContent = Math.round(area) + " mm²";
+  $("nozzle-mode").textContent = nozzleManual ? "MANUAL" : "AUTO";
+  $("nozzle-mode").classList.toggle("manual", nozzleManual);
+  if (!nozzleManual && Number.isFinite(area)) $("nozzle").value = String(Math.round(area));
+}
+
+function showIgnitionFlash() {
+  const flash = $("ignition-flash");
+  const stage = $("engine-stage");
+  const canvas = $("engine");
+  if (!flash || !stage || !canvas) return;
+  const stageBox = stage.getBoundingClientRect();
+  const canvasBox = canvas.getBoundingClientRect();
+  const x = canvasBox.left - stageBox.left + xOf(333.3, canvas.width) * (canvasBox.width / canvas.width);
+  const y = canvasBox.top - stageBox.top + CUT_MID * (canvasBox.height / canvas.height);
+  flash.style.left = x + "px";
+  flash.style.top = y + "px";
+  flash.hidden = false;
+  flash.classList.remove("show");
+  void flash.offsetWidth;
+  flash.classList.add("show");
+}
+
+async function solveOnce() {
+  await solverReady;
+  const data = await solveRequest(payload());
+  render(data);
+  return data;
+}
+
+async function optimizeStartupVanes(token) {
+  $("startup-step").textContent = "Searching stator angles with the solver.";
+  let best = vanes.slice();
+  let bestData = await solveOnce();
+  let bestThrust = (bestData.ok && bestData.running) ? bestData.thrust_n : -1e9;
+  const tryAngles = async (trial) => {
+    if (token !== startupToken) return false;
+    setAllVanes(trial);
+    const data = await solveOnce();
+    if (data.ok && data.running && data.thrust_n > bestThrust + 0.05) {
+      bestThrust = data.thrust_n;
+      best = trial.slice();
+    }
+    return true;
+  };
+  for (const angle of [-10, -5, 0, 5, 10]) {
+    if (!await tryAngles([angle, angle, angle, angle, angle])) return;
+  }
+  for (const step of [5, 2.5]) {
+    let improved = true;
+    let guard = 0;
+    while (improved && guard++ < 4) {
+      improved = false;
+      for (let i = 0; i < 5; i++) {
+        for (const delta of [-step, step]) {
+          const trial = best.slice();
+          trial[i] = Math.max(-20, Math.min(20, trial[i] + delta));
+          const before = bestThrust;
+          if (!await tryAngles(trial)) return;
+          if (bestThrust > before + 0.05) improved = true;
+        }
+      }
+    }
+  }
+  setAllVanes(best);
+  await solveOnce();
+}
+
+function cancelStartup() {
+  if (!startupRunning) return;
+  startupToken += 1;
+  startupRunning = false;
+  $("startup").disabled = false;
+  $("startup-state").textContent = "READY";
+}
+
+async function runStartup() {
+  if (startupRunning) return;
+  startupRunning = true;
+  const token = ++startupToken;
+  $("startup").disabled = true;
+  $("startup-state").textContent = "RUNNING";
+  ignition = false;
+  nozzleManual = false;
+  setAbThrottle(0);
+  setThrottle(0);
+  setAllVanes([0, 0, 0, 0, 0]);
+  $("startup-step").textContent = "1. Throttle at 0%. Engine off.";
+  await solveOnce();
+  if (token !== startupToken) return;
+  await waitMs(700);
+
+  setThrottle(8);
+  showIgnitionFlash();
+  $("startup-step").textContent = "2. Main throttle injects fuel. Combustor ignition.";
+  await solveOnce();
+  if (token !== startupToken) return;
+  await waitMs(900);
+
+  for (const pct of [15, 30, 50, 75, 100]) {
+    if (token !== startupToken) return;
+    setThrottle(pct);
+    $("startup-step").textContent = "3. Energy building at " + pct + "% throttle. Stators turning through the solver search.";
+    await solveOnce();
+    await optimizeStartupVanes(token);
+    if (token !== startupToken) return;
+    await waitMs(350);
+  }
+
+  ignition = true;
+  $("startup-step").textContent = "4. Afterburner ignition armed.";
+  await solveOnce();
+  if (token !== startupToken) return;
+  await waitMs(500);
+
+  for (const pct of [25, 50, 75, 100]) {
+    if (token !== startupToken) return;
+    setAbThrottle(pct);
+    $("startup-step").textContent = "5. Afterburner fuel " + pct + "%. Light-off adds energy toward max thrust.";
+    await solveOnce();
+    await waitMs(450);
+  }
+
+  if (token !== startupToken) return;
+  $("startup-step").textContent = "6. Sequence complete at max thrust.";
+  $("startup-state").textContent = "MAX THRUST";
+  $("startup").disabled = false;
+  startupRunning = false;
+}
+
 ["throttle", "ab"].forEach(id => {
   $(id).addEventListener("input", () => {
+    cancelStartup();
     $(id + "-val").textContent = $(id).value + "%";
     if (id === "throttle" && Number($(id).value) === 0) {
       drawBeads();
@@ -842,7 +1049,21 @@ Object.keys(decimals).forEach(id => {
   el.addEventListener("input", schedule);
   el.addEventListener("blur", tidy);
 });
-$("ignition").addEventListener("click", () => { ignition = !ignition; schedule(); });
+$("ignition").addEventListener("click", () => { cancelStartup(); ignition = !ignition; schedule(); });
+$("startup").addEventListener("click", () => { runStartup().catch(err => { $("status").textContent = String(err); cancelStartup(); }); });
+$("nozzle").addEventListener("input", () => {
+  cancelStartup();
+  nozzleManual = true;
+  $("nozzle-val").textContent = $("nozzle").value + " mm²";
+  $("nozzle-mode").textContent = "MANUAL";
+  $("nozzle-mode").classList.add("manual");
+  schedule();
+});
+$("nozzle-auto").addEventListener("click", () => {
+  cancelStartup();
+  nozzleManual = false;
+  schedule();
+});
 
 const hash = new URLSearchParams(location.search);
 if (hash.has("throttle")) {
@@ -1000,7 +1221,8 @@ solverReady.then(() => specRequest()).then(spec => {
     + "<li>Model defaults used so the shaft can balance: incidence half-efficiency 60°, main fuel 0.020 kg/s at idle to 0.038 kg/s at full throttle, afterburner fuel 0.025 kg/s at 100% AB throttle. The earlier 0.013 / 0.065 kg/s fuel schedule and 12° incidence half-width do not produce a physical steady state on this geometry.</li>"
     + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
     + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>"
-    + "<li>Known limitation: 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.</li>";
+    + "<li>Known limitation: 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.</li>"
+    + "<li>The nozzle slider can override throat area from 8000 to 22000 mm². Automatic mode still uses 13,685 mm² dry and opens toward 19,113 mm² as afterburner fuel rises.</li>";
 }).catch(() => {});
 run();
 

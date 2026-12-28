@@ -38,6 +38,8 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The server reads `pane
 
 `--test` prints the station cases. 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance; that case is reported as a failure and is a known limitation of the current model.
 
+The panel has a Start Engine button under the afterburner control. It shows the start from zero throttle through fuel ignition, a solver search of the stator dials, spool-up, and afterburner to max thrust. The nozzle throat slider sits under that button. Leave it in AUTO to keep the dry 13,685 mm² and afterburner 19,113 mm² schedule. Moving the slider switches to MANUAL and sends that area to the solver.
+
 ## Python locally
 
 Python 3.9 or newer. No extra packages.

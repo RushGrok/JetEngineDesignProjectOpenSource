@@ -75,6 +75,8 @@ turbojet::SimInput parse_sim_input(const std::string& body) {
     extract_bool(body, "ab_ignition", in.ab_ignition);
     extract_number(body, "ab_throttle_pct", in.ab_throttle_pct);
     extract_number(body, "ab_throttle", in.ab_throttle_pct);
+    extract_bool(body, "nozzle_manual", in.nozzle_manual);
+    extract_number(body, "nozzle_area_mm2", in.nozzle_area_mm2);
 
     auto& a = in.assumptions;
     extract_number(body, "ambient_temperature_k", a.ambient_temperature_k);

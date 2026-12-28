@@ -401,7 +401,7 @@ struct MarchOut {
 
 MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
                double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
-               const Assumptions& a) {
+               const Assumptions& a, double nozzle_area_override_mm2 = 0.0) {
     MarchOut out;
     Gas cold(a.cp_cold_j_kgk, a.gamma_cold);
     Gas hot(a.cp_hot_j_kgk, a.gamma_hot);
@@ -644,6 +644,9 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 
     double ab_open_frac = (ab_lit && ab_fuel > 0.0) ? clamp_val(ab_throttle_pct / 100.0, 0.0, 1.0) : 0.0;
     double area_geo_mm2 = kNozzleDryAreaMm2 + ab_open_frac * (kNozzleAbAreaMm2 - kNozzleDryAreaMm2);
+    if (nozzle_area_override_mm2 > 0.0) {
+        area_geo_mm2 = clamp_val(nozzle_area_override_mm2, 4000.0, 28000.0);
+    }
     out.nozzle_area_mm2 = area_geo_mm2;
     double area_geo = mm2_to_m2(area_geo_mm2);
     double area_eff = area_geo * clamp_val(a.nozzle_discharge_coefficient, 0.5, 1.0);
@@ -705,7 +708,7 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 
 std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vanes,
                                    double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
-                                   const Assumptions& a) {
+                                   const Assumptions& a, double nozzle_area_override_mm2 = 0.0) {
     double lo_m = 0.0, hi_m = 0.0;
     double lo_f = 0.0;
     bool have_prev = false;
@@ -716,7 +719,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     for (int i = 0; i <= kScan; ++i) {
         double t = static_cast<double>(i) / kScan;
         double m = 0.08 * std::pow(14.0 / 0.08, t);
-        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a);
+        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
         if (!res.ok) {
             if (have_prev) break;
             continue;
@@ -741,7 +744,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     MarchOut best;
     for (int it = 0; it < 44; ++it) {
         double mid = 0.5 * (lo_m + hi_m);
-        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a);
+        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
         if (!res.ok) {
             hi_m = mid;
             continue;
@@ -792,6 +795,10 @@ SimResult solve(const SimInput& input) {
     }
     res.ab_ignition = input.ab_ignition;
     res.ab_throttle_pct = clamp_val(input.ab_throttle_pct, 0.0, 100.0);
+    res.nozzle_manual = input.nozzle_manual && input.nozzle_area_mm2 > 0.0;
+    const double nozzle_override_mm2 = res.nozzle_manual
+        ? clamp_val(input.nozzle_area_mm2, 4000.0, 28000.0)
+        : 0.0;
 
     const Assumptions& a = input.assumptions;
     Gas cold(a.cp_cold_j_kgk, a.gamma_cold);
@@ -811,7 +818,7 @@ SimResult solve(const SimInput& input) {
         res.thrust_lbf = 0.0;
         res.tit_k = tamb;
         res.egt_k = tamb;
-        res.nozzle_area_mm2 = kNozzleDryAreaMm2;
+        res.nozzle_area_mm2 = res.nozzle_manual ? nozzle_override_mm2 : kNozzleDryAreaMm2;
 
         double tt0 = tamb + (flight * flight) / (2.0 * cold.cp);
         double pt0 = pamb * std::pow(tt0 / tamb, cold.exp_g);
@@ -848,6 +855,12 @@ SimResult solve(const SimInput& input) {
 
     bool ab_lit = res.ab_ignition && (res.ab_throttle_pct > 0.0) && (a.ab_fuel_flow_full_kg_s > 0.0);
     double ab_fuel = ab_lit ? (res.ab_throttle_pct / 100.0) * a.ab_fuel_flow_full_kg_s : 0.0;
+    if (res.nozzle_manual) {
+        res.nozzle_area_mm2 = nozzle_override_mm2;
+    } else {
+        double ab_open_frac = ab_lit ? clamp_val(res.ab_throttle_pct / 100.0, 0.0, 1.0) : 0.0;
+        res.nozzle_area_mm2 = kNozzleDryAreaMm2 + ab_open_frac * (kNozzleAbAreaMm2 - kNozzleDryAreaMm2);
+    }
 
     double lo_rpm = 0.0, hi_rpm = 0.0;
     double lo_bal = 0.0;
@@ -861,7 +874,7 @@ SimResult solve(const SimInput& input) {
     constexpr int kRpmSteps = 44;
     for (int i = 0; i <= kRpmSteps; ++i) {
         double rpm = 3000.0 + (62000.0 - 3000.0) * (static_cast<double>(i) / kRpmSteps);
-        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a);
+        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2);
         if (!m) continue;
         double bal = m->shaft_balance_w;
         double rel = std::abs(m->shaft_residual);
@@ -894,7 +907,7 @@ SimResult solve(const SimInput& input) {
     if (bracketed) {
         for (int it = 0; it < 36; ++it) {
             double mid = 0.5 * (lo_rpm + hi_rpm);
-            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a);
+            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2);
             if (!m) break;
             solved = m;
             solved_rpm = mid;
@@ -1008,6 +1021,7 @@ std::string result_to_json(const SimResult& r) {
     o << "\"flight_mach\":" << clean_num(r.flight_mach) << ",";
     o << "\"nozzle_area_mm2\":" << clean_num(r.nozzle_area_mm2) << ",";
     o << "\"nozzle_choked\":" << (r.nozzle_choked ? "true" : "false") << ",";
+    o << "\"nozzle_manual\":" << (r.nozzle_manual ? "true" : "false") << ",";
     o << "\"compressor_power_kw\":" << clean_num(r.compressor_power_w / 1000.0) << ",";
     o << "\"turbine_power_kw\":" << clean_num(r.turbine_power_w / 1000.0) << ",";
     o << std::scientific << std::setprecision(3);

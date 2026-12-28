@@ -54,6 +54,8 @@ struct SimInput {
     std::array<double, 5> vanes_deg = {0, 0, 0, 0, 0}; // -20..+20
     bool ab_ignition = false;
     double ab_throttle_pct = 0.0;              // 0..100
+    bool nozzle_manual = false;                // false keeps the dry/AB area schedule
+    double nozzle_area_mm2 = 0.0;              // used only when nozzle_manual is true
     Assumptions assumptions;
 };
 
@@ -106,6 +108,7 @@ struct SimResult {
     double flight_mach = 0.0;
     double nozzle_area_mm2 = 13685.0;
     bool nozzle_choked = false;
+    bool nozzle_manual = false;
 
     double compressor_power_w = 0.0;
     double turbine_power_w = 0.0;
