@@ -1,6 +1,6 @@
 # Combustion
 
-Combustion side of Beatoven No. 8: the revised hot side downloaded today.
+Combustion side of Beethoven No. 8: the revised hot side downloaded today.
 
 - `00_hot_side_revised_assembled.stl` is the assembled hot side.
 - `parts/` holds the same hot side as separate bodies, including the V-gutter flame holder and the perforated liner.

@@ -1,8 +1,8 @@
-# Beatoven No. 8
+# Beethoven No. 8
 
-![Beatoven No. 8](Hardware/images/beatoven_no8_banner.png)
+![Beethoven No. 8](Hardware/images/beethoven_no8_banner.png)
 
-Beatoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
+Beethoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
 
 The build video uses the name "variable-pitch blade control." In this model those controls are the stator vanes, not the rotor blades.
 
@@ -72,18 +72,18 @@ The simulation does not currently find a steady point for these defaults. The tu
 
 <table>
 <tr>
-<td align="center"><img src="Hardware/images/beatoven_no8_exterior.png" width="220" alt="Closed engine"><br>Closed engine</td>
-<td align="center"><img src="Hardware/images/beatoven_no8_top.png" width="220" alt="Top view"><br>Top view</td>
-<td align="center"><img src="Hardware/images/beatoven_no8_stages.png" width="220" alt="Compressor and turbine stages"><br>Compressor and turbine stages</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_exterior.png" width="220" alt="Closed engine"><br>Closed engine</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_top.png" width="220" alt="Top view"><br>Top view</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_stages.png" width="220" alt="Compressor and turbine stages"><br>Compressor and turbine stages</td>
 </tr>
 <tr>
-<td align="center"><img src="Hardware/images/beatoven_no8_compressor.png" width="220" alt="Compressor rotor"><br>Compressor rotor</td>
-<td align="center"><img src="Hardware/images/beatoven_no8_turbine.png" width="220" alt="Turbine rotor"><br>Turbine rotor</td>
-<td align="center"><img src="Hardware/images/beatoven_no8_exhaust.png" width="220" alt="Exhaust nozzle"><br>Exhaust nozzle</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_compressor.png" width="220" alt="Compressor rotor"><br>Compressor rotor</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_turbine.png" width="220" alt="Turbine rotor"><br>Turbine rotor</td>
+<td align="center"><img src="Hardware/images/beethoven_no8_exhaust.png" width="220" alt="Exhaust nozzle"><br>Exhaust nozzle</td>
 </tr>
 </table>
 
-![Variable stator vane control](Hardware/images/beatoven_no8_vane_control.png)
+![Variable stator vane control](Hardware/images/beethoven_no8_vane_control.png)
 
 Variable stator vane control at the CAD neutral, 0°.
 
