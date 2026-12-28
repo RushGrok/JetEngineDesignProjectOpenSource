@@ -48,6 +48,18 @@ Required inputs that are not in the CAD include fuel heating value and fuel flow
 | `engine.png` | Cutaway used by the panel |
 | `Run Turbojet Sim.command` | Mac launcher |
 
+## Hardware
+
+CAD for the display model, in millimeters. These files are geometry only. They do not include measured temperatures, pressures, fuel flow, or thrust.
+
+| Path | Contents |
+| --- | --- |
+| `Hardware/turbojet_five_stage_full_engine_parts/turbojet_five_stage_full_engine.stl` | Full engine mesh. Extent about X −117 to 127 mm, Y −117 to 165 mm, Z −20.2 to 604.2 mm. |
+| `Hardware/turbojet_five_stage_full_engine_parts/parts/` | The same engine split into 1,802 separate STL bodies, named `part_####.stl`. |
+| `Hardware/jetenginer.zip` | Front half only, file `turbojet_five_stage_vane_control_front.stl` inside the zip. It runs from the inlet to the combustor shaft joint at Z = 337.4 mm. |
+| `Hardware/assembled_neutral_vbladecontrol.stl` | One compressor stator-control stage at the CAD neutral angle. Axial length 65.2 mm. |
+| `Hardware/turbo_blade.stl` | Unscaled replacement compressor blade. Bounding size about 29 × 41 × 85 mm. |
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
