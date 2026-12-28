@@ -1,0 +1,209 @@
+:root {
+  --bg: #0b1220;
+  --panel: #121a2b;
+  --text: #f4f6f8;
+  --muted: #b7c0cc;
+  --gold: #e0a325;
+  --line: #243044;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.hero { background: #070b14; }
+
+.banner {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+main {
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+
+.player {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 700;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+
+.lede, .about p, .credit p, figcaption {
+  color: var(--muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 22px 0 16px;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1406;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 14px 22px;
+  cursor: pointer;
+}
+
+.play:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.play-icon {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 8px 0 8px 14px;
+  border-color: transparent transparent transparent #1a1406;
+}
+
+.play[aria-pressed="true"] .play-icon {
+  width: 14px;
+  height: 16px;
+  border: 0;
+  background: linear-gradient(to right, #1a1406 0 5px, transparent 5px 9px, #1a1406 9px 14px);
+}
+
+.status {
+  margin: 0;
+  color: var(--muted);
+  max-width: 36rem;
+}
+
+audio {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.about, .credit {
+  margin-top: 32px;
+}
+
+a { color: #f0c14d; }
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+
+figure {
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+figure img {
+  display: block;
+  width: 100%;
+  height: 240px;
+  object-fit: contain;
+  background: #0a101c;
+}
+
+figcaption {
+  padding: 8px 12px 12px;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 700px) {
+  .gallery { grid-template-columns: 1fr; }
+  .player { padding: 20px; }
+}
+
+.mute {
+  appearance: none;
+  border: 1px solid #c6a15a;
+  background: transparent;
+  color: #f0d48a;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d7e1ec;
+  font-size: 14px;
+}
+.volume input { width: 140px; accent-color: #e0b84e; }
+.sim { margin-top: 28px; }
+.stage { position: relative; margin-top: 12px; }
+.stage img { display: block; width: 100%; height: auto; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.legend { display: flex; gap: 16px; color: #8ea0b5; font-size: 13px; }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.legend .air::before { background: #3eb6ff; }
+.legend .fuel::before { background: #ffd15a; }
+.legend .fire::before { background: #ff6a2c; }
+.legend .exh::before { background: #ff5d73; }
+
+.hero {
+  background: #070b14;
+  border-bottom: 1px solid #243044;
+}
+.wordmark {
+  margin: 0;
+  padding: 22px 3vw 18px;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 800;
+  font-size: clamp(2.2rem, 7.2vw, 6.4rem);
+  letter-spacing: 0.22em;
+  line-height: 1;
+  white-space: nowrap;
+  color: #f4f6f8;
+}
+.sim {
+  width: min(1180px, calc(100% - 32px));
+  margin: 18px auto 8px;
+  text-align: center;
+}
+.sim .stage { margin-left: auto; margin-right: auto; }
+.sim .legend { justify-content: center; }

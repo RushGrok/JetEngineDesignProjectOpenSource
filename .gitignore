@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .venv/
+
+/Hardware/SIMULATION/turbojet_sim

@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five-Stage Variable-Vane Turbojet Simulator</title>
+<style>
+  :root { --bg:#0e1218; --panel:#171d27; --line:#2a3444; --text:#e7eef7; --muted:#93a4b8; --accent:#7ec8ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.35 "Segoe UI", system-ui, sans-serif; }
+  header.sticky {
+    position: sticky; top: 0; z-index: 20;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 10px 16px; background: rgba(14,18,24,.94); border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .brand { font-weight: 650; letter-spacing: .02em; }
+  .brand small { display:block; color:var(--muted); font-weight:400; }
+  .thrustbox { text-align:center; }
+  .thrustbox .label { color:var(--muted); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+  .thrustbox strong { font-size: 34px; font-variant-numeric: tabular-nums; }
+  .thrustbox span { color:var(--muted); margin-left:4px; }
+  .audio { justify-self:end; display:flex; align-items:center; gap:8px; }
+  .audio button, .pill, .toggle {
+    border:1px solid var(--line); background:#202838; color:var(--text);
+    border-radius:999px; padding:6px 12px; cursor:pointer;
+  }
+  .audio button { min-width: 74px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 14px 16px 40px; }
+  .layout { display:grid; grid-template-columns: 320px 1fr; gap: 14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  h2 { margin:0 0 8px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .pill {
+    display:flex; align-items:center; gap:8px; width:100%;
+    margin:7px 0; padding:7px 12px;
+    border-radius:999px; border:1px solid #3d4e66; background:#202838;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    cursor:text;
+  }
+  .pill span { color:#d5e2f0; white-space:nowrap; font-size:13px; }
+  .pill input {
+    margin-left:auto; width:68px; border:0; outline:none; background:transparent;
+    color:var(--text); text-align:right; font:650 14px/1.2 "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; padding:0;
+  }
+  .pill em { color:var(--muted); font-style:normal; font-size:12px; min-width:32px; }
+  .pill:focus-within { border-color:#7ec8ff; }
+  #stagechips { position:relative; height:214px; margin-top:8px; }
+  .chip {
+    position:absolute; width:54px; transform:translateX(-50%);
+    text-align:center; background:#121821; border:1px solid #314056; border-radius:8px;
+    padding:2px 1px 3px; line-height:1.15;
+  }
+  .chip b { display:block; font-size:10px; color:#c5d4e6; font-weight:650; }
+  .chip .t, .chip .p { display:block; font-size:11px; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .chip .p { color:#b7c8da; }
+  .chip.row0 { top:0; }
+  .chip.row1 { top:52px; }
+  .chip.row2 { top:104px; }
+  .chip.row3 { top:156px; }
+  .diagram-wrap { position:relative; }
+  canvas { width:100%; height:auto; display:block; background:#0b1016; border-radius:12px; }
+  .legend { display:flex; align-items:center; gap:8px; margin-top:8px; color:var(--muted); font-size:12px; }
+  .bar { flex:1; height:10px; border-radius:99px; background: linear-gradient(90deg, #083a8a, #00b7d8 35%, #3dcc6a 42%, #f2d23a 48%, #ff8a1f 62%, #e12626 82%, #d000c8); }
+  .controls { display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:12px; }
+  input[type=range] { width:100%; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .row strong { min-width: 52px; text-align:right; font-variant-numeric: tabular-nums; }
+  .dials { display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-top:12px; }
+  .dial { text-align:center; background:#121821; border:1px solid var(--line); border-radius:12px; padding:8px 6px; }
+  .dial canvas { width:92px; height:92px; margin:0 auto; background:transparent; cursor:ns-resize; }
+  .dial .name { color:var(--muted); font-size:12px; }
+  .dial .val { font-variant-numeric: tabular-nums; font-weight:650; }
+  .status { margin:10px 0 0; color:#d5e2f0; }
+  .metrics { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:12px; }
+  .metric { background:#121821; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  .metric b { display:block; font-size:16px; font-variant-numeric: tabular-nums; }
+  .metric span { color:var(--muted); font-size:11px; }
+  table { width:100%; border-collapse: collapse; margin-top:8px; font-variant-numeric: tabular-nums; }
+  th, td { padding:5px 6px; border-bottom:1px solid #243041; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  .notes { color:#c5d2e2; }
+  .notes li { margin:4px 0; }
+  .lit { background:#5a2208 !important; border-color:#ff8a3a !important; color:#ffd7b0 !important; }
+  .armed { background:#3a3410 !important; border-color:#e0c35a !important; }
+  @media (max-width: 900px) { .layout, .controls, .metrics, .dials { grid-template-columns: 1fr; } header.sticky { grid-template-columns: 1fr; } .audio { justify-self:start; } }
+</style>
+</head>
+<body>
+<header class="sticky">
+  <div class="brand">Five-stage variable-vane turbojet<small>C++ station model · Denver defaults</small></div>
+  <div class="thrustbox">
+    <div class="label">Net thrust</div>
+    <strong id="thrust">0.0</strong><span>N</span>
+    <div id="thrust-lbf" style="color:var(--muted)">0.0 lbf</div>
+  </div>
+  <div class="audio">
+    <button id="music" type="button">Play</button>
+    <span id="music-note" style="color:var(--muted);font-size:12px">Beethoven No. 8</span>
+  </div>
+</header>
+<main>
+  <div class="layout">
+    <section class="card">
+      <h2>Inputs</h2>
+      <label class="pill"><span>Ambient temperature</span><input id="ambient_temperature_k" inputmode="decimal" value="277.7"><em>K</em></label>
+      <label class="pill"><span>Ambient pressure</span><input id="ambient_pressure_pa" inputmode="decimal" value="83428"><em>Pa</em></label>
+      <label class="pill"><span>Flight speed</span><input id="flight_speed_m_s" inputmode="decimal" value="0.0"><em>m/s</em></label>
+      <label class="pill"><span>Fuel LHV</span><input id="fuel_lhv_mj" inputmode="decimal" value="43.0"><em>MJ/kg</em></label>
+      <label class="pill"><span>Idle fuel flow</span><input id="fuel_flow_idle_kg_s" inputmode="decimal" value="0.020"><em>kg/s</em></label>
+      <label class="pill"><span>Full fuel flow</span><input id="fuel_flow_full_kg_s" inputmode="decimal" value="0.038"><em>kg/s</em></label>
+      <label class="pill"><span>AB fuel at 100%</span><input id="ab_fuel_flow_full_kg_s" inputmode="decimal" value="0.025"><em>kg/s</em></label>
+      <h2 style="margin-top:14px">Main throttle</h2>
+      <div class="row"><input id="throttle" type="range" min="0" max="100" step="1" value="0"><strong id="throttle-val">0%</strong></div>
+      <h2 style="margin-top:14px">Afterburner</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="ignition" class="toggle" type="button">Ignition OFF</button>
+      </div>
+      <div class="row"><input id="ab" type="range" min="0" max="100" step="1" value="0"><strong id="ab-val">0%</strong></div>
+    </section>
+    <section>
+      <div class="card diagram-wrap">
+        <canvas id="engine" width="1400" height="360"></canvas>
+        <div id="stagechips"></div>
+        <div class="legend"><span>0</span><div style="flex:1"><div class="bar" style="width:100%"></div><div style="display:flex;justify-content:space-between;margin-top:2px"><span></span><span>Mach 1</span><span>Mach 2</span></div></div></div>
+        <p class="status" id="status">Throttle at 0%.</p>
+      </div>
+      <div class="dials" id="dials"></div>
+      <div class="metrics" id="metrics"></div>
+      <div class="card" style="margin-top:12px">
+        <h2>Stations</h2>
+        <table>
+          <thead><tr><th>Station</th><th>Tt °C</th><th>Ts °C</th><th>Pt kPa</th><th>Ps kPa</th><th>Mach</th><th>V m/s</th></tr></thead>
+          <tbody id="stations"></tbody>
+        </table>
+      </div>
+      <div class="card notes" style="margin-top:12px">
+        <h2>Geometry and model</h2>
+        <ul id="notes"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+<audio id="player" src="/audio/beethoven_symphony_no8_mvt1.mp3" preload="auto"></audio>
+<script>
+const $ = (id) => document.getElementById(id);
+const vanes = [0, 0, 0, 0, 0];
+let ignition = false;
+let last = null;
+let timer = null;
+
+function num(id) {
+  const v = Number($(id).value);
+  return Number.isFinite(v) ? v : 0;
+}
+function payload() {
+  return {
+    throttle_pct: Number($("throttle").value),
+    vanes_deg: vanes.slice(),
+    ab_ignition: ignition,
+    ab_throttle_pct: Number($("ab").value),
+    ambient_temperature_k: num("ambient_temperature_k"),
+    ambient_pressure_pa: num("ambient_pressure_pa"),
+    flight_speed_m_s: num("flight_speed_m_s"),
+    fuel_lhv_j_kg: num("fuel_lhv_mj") * 1e6,
+    fuel_flow_idle_kg_s: num("fuel_flow_idle_kg_s"),
+    fuel_flow_full_kg_s: num("fuel_flow_full_kg_s"),
+    ab_fuel_flow_full_kg_s: num("ab_fuel_flow_full_kg_s")
+  };
+}
+function fmt(v, d=1) {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  return v.toFixed(d);
+}
+function machColor(m) {
+  m = Math.max(0, Math.min(2.2, m || 0));
+  const stops = [
+    [0.0, [8, 58, 138]],
+    [0.7, [0, 183, 216]],
+    [0.85, [61, 204, 106]],
+    [0.98, [242, 210, 58]],
+    [1.25, [255, 138, 31]],
+    [1.7, [225, 38, 38]],
+    [2.1, [208, 0, 200]]
+  ];
+  for (let i = 1; i < stops.length; i++) {
+    if (m <= stops[i][0]) {
+      const [m0, c0] = stops[i-1], [m1, c1] = stops[i];
+      const t = (m - m0) / (m1 - m0);
+      const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * t));
+      return "rgb(" + c.join(",") + ")";
+    }
+  }
+  return "rgb(208,0,200)";
+}
+
+const sections = [
+  ["Inlet", "inlet_diffuser", -230.2],
+  ["IGV", "igv", -10.2],
+  ["R1", "c1_rotor", 47.4], ["S1", "c1_stator", 61.8],
+  ["R2", "c2_rotor", 105.4], ["S2", "c2_stator", 119.8],
+  ["R3", "c3_rotor", 163.4], ["S3", "c3_stator", 177.8],
+  ["R4", "c4_rotor", 221.4], ["S4", "c4_stator", 235.8],
+  ["R5", "c5_rotor", 279.4], ["S5", "c5_stator", 293.8],
+  ["Comb", "combustor", 333.3],
+  ["T1", "t1_rotor", 398.4], ["T2", "t2_rotor", 430.4], ["T3", "t3_rotor", 462.4],
+  ["Rear diff.", "rear_diffuser", 483.3],
+  ["Afterburner", "afterburner", 661.8],
+  ["Nozzle", "nozzle", 860.0]
+];
+
+const Z0 = -578.99, Z1 = 885.0;
+const PLOT = { left: 28, right: 28 };
+
+function xOf(z, W) {
+  return PLOT.left + (z - Z0) / (Z1 - Z0) * (W - PLOT.left - PLOT.right);
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function profile(points, z) {
+  if (z <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    if (z <= points[i][0]) {
+      const [z0, r0] = points[i - 1];
+      const [z1, r1] = points[i];
+      const t = (z - z0) / Math.max(z1 - z0, 1e-6);
+      return lerp(r0, r1, t);
+    }
+  }
+  return points[points.length - 1][1];
+}
+
+// Outer casing radius, mm. Inlet lip is the widest point.
+const outerProfile = [
+  [-302.2, 140.5], [-230.2, 116.0], [-20.2, 99.5], [36.0, 99.5],
+  [250.0, 104.0], [301.4, 112.0], [365.3, 125.0], [468.0, 112.0],
+  [498.6, 96.0], [825.0, 96.0], [885.0, 84.0]
+];
+const cowlInner = [
+  [-302.2, 138.0], [-230.2, 112.0], [-20.2, 95.5], [301.2, 83.0],
+  [365.2, 84.0], [468.0, 89.5], [498.6, 92.0], [825.0, 92.0]
+];
+const hubProfile = [
+  [-578.99, 0.0], [-302.2, 74.2], [-230.2, 80.0], [-20.2, 32.0],
+  [36.0, 26.0], [301.2, 42.0], [365.2, 46.0], [469.4, 34.0],
+  [498.2, 26.0], [635.0, 3.0], [825.0, 0.0]
+];
+
+function draw(data) {
+  const c = $("engine");
+  const g = c.getContext("2d");
+  const W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#0b1016";
+  g.fillRect(0, 0, W, H);
+
+  const stations = {};
+  (data && data.stations || []).forEach(st => stations[st.id] = st);
+  const mid = 188;
+  const scale = 1.02;
+  const y = (r) => mid - r * scale;
+  const yb = (r) => mid + r * scale;
+  const X = (z) => xOf(z, W);
+  const abOpen = !!(data && data.ab_lit);
+  const nozzleExitR = abOpen ? 78.0 : 66.0;
+
+  function band(zA, zB, id, innerTop, outerTop) {
+    const st = stations[id];
+    g.fillStyle = machColor(st ? st.mach : 0);
+    g.globalAlpha = 0.92;
+    const steps = 18;
+    g.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const z = lerp(zA, zB, i / steps);
+      const xx = X(z);
+      const rr = outerTop(z);
+      if (i === 0) g.moveTo(xx, y(rr)); else g.lineTo(xx, y(rr));
+    }
+    for (let i = steps; i >= 0; i--) {
+      const z = lerp(zA, zB, i / steps);
+      g.lineTo(X(z), y(innerTop(z)));
+    }
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const z = lerp(zA, zB, i / steps);
+      const xx = X(z);
+      const rr = innerTop(z);
+      if (i === 0) g.moveTo(xx, yb(rr)); else g.lineTo(xx, yb(rr));
+    }
+    for (let i = steps; i >= 0; i--) {
+      const z = lerp(zA, zB, i / steps);
+      g.lineTo(X(z), yb(outerTop(z)));
+    }
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  const flowOuter = (z) => profile(cowlInner, z);
+  const flowInner = (z) => profile(hubProfile, z);
+
+  band(-302.2, -20.2, "inlet_diffuser", flowInner, flowOuter);
+  band(-20.2, 36.0, "igv", flowInner, flowOuter);
+  const compEdges = [36.0, 54.6, 83.6, 112.6, 141.6, 170.6, 199.6, 228.6, 257.6, 286.6, 301.2];
+  const compIds = ["c1_rotor","c1_stator","c2_rotor","c2_stator","c3_rotor","c3_stator","c4_rotor","c4_stator","c5_rotor","c5_stator"];
+  for (let i = 0; i < compIds.length; i++) band(compEdges[i], compEdges[i+1], compIds[i], flowInner, flowOuter);
+  band(301.2, 365.3, "combustor", () => 48, flowOuter);
+  band(365.3, 414.4, "t1_rotor", flowInner, flowOuter);
+  band(414.4, 446.4, "t2_rotor", flowInner, flowOuter);
+  band(446.4, 468.0, "t3_rotor", flowInner, flowOuter);
+  band(468.0, 498.6, "rear_diffuser", flowInner, flowOuter);
+  band(498.6, 825.0, "afterburner", (z) => Math.max(0, profile(hubProfile, z)), () => 85.5);
+  band(825.0, 885.0, "nozzle", () => 0, (z) => lerp(92.0, nozzleExitR, (z - 825.0) / 60.0));
+
+  if (abOpen) {
+    g.fillStyle = "rgba(255, 132, 36, 0.38)";
+    g.beginPath();
+    g.moveTo(X(605), y(78));
+    g.lineTo(X(820), y(78));
+    g.lineTo(X(820), yb(78));
+    g.lineTo(X(605), yb(78));
+    g.closePath();
+    g.fill();
+  }
+
+  // Spike and centerbody
+  g.fillStyle = "#2a3848";
+  g.strokeStyle = "#9eb0c4";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(X(-578.99), mid);
+  for (let z = -578.99; z <= 635; z += 4) g.lineTo(X(z), y(profile(hubProfile, z)));
+  for (let z = 635; z >= -578.99; z -= 4) g.lineTo(X(z), yb(profile(hubProfile, z)));
+  g.closePath();
+  g.fill();
+  g.stroke();
+
+  // Outer contour
+  g.strokeStyle = "#d5e2ef";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(X(-302.2), y(140.5));
+  for (let z = -302.2; z <= 825; z += 3) g.lineTo(X(z), y(profile(outerProfile, z)));
+  g.lineTo(X(885), y(nozzleExitR + 6));
+  g.lineTo(X(885), yb(nozzleExitR + 6));
+  for (let z = 825; z >= -302.2; z -= 3) g.lineTo(X(z), yb(profile(outerProfile, z)));
+  g.closePath();
+  g.stroke();
+
+  // Inner flow wall
+  g.strokeStyle = "#8ea4bb";
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(X(-302.2), y(138));
+  for (let z = -302.2; z <= 825; z += 3) g.lineTo(X(z), y(profile(cowlInner, z)));
+  g.stroke();
+  g.beginPath();
+  g.moveTo(X(-302.2), yb(138));
+  for (let z = -302.2; z <= 825; z += 3) g.lineTo(X(z), yb(profile(cowlInner, z)));
+  g.stroke();
+
+  function blades(z, hub, tip, stator) {
+    g.strokeStyle = stator ? "#f0d48a" : "#e7eef7";
+    g.lineWidth = stator ? 2.2 : 1.6;
+    const xx = X(z);
+    g.beginPath();
+    g.moveTo(xx - 3, y(tip));
+    g.lineTo(xx + 3, y(hub));
+    g.moveTo(xx - 3, yb(tip));
+    g.lineTo(xx + 3, yb(hub));
+    g.stroke();
+  }
+  blades(-8, 32, 95, true);
+  const rotors = [[47.4,26,95],[105.4,30,92],[163.4,34,89],[221.4,38,86],[279.4,42,83]];
+  const stators = [[61.8,43.2,94],[119.8,43.2,91],[177.8,43.2,88],[235.8,43.2,85],[293.8,43.2,83.5]];
+  rotors.forEach(r => blades(r[0], r[1], r[2], false));
+  stators.forEach(r => blades(r[0], r[1], r[2], true));
+  [[382.4,42,84],[414.4,38,86],[446.4,34,89]].forEach(r => blades(r[0], r[1], r[2], true));
+  [[398.4,42,83],[430.4,38,86],[462.4,34,89]].forEach(r => blades(r[0], r[1], r[2], false));
+
+  // Afterburner liner and flame-holder rings, no fuel hardware
+  g.strokeStyle = "#c9b48a";
+  g.setLineDash([4, 3]);
+  g.beginPath();
+  g.moveTo(X(590), y(85.5)); g.lineTo(X(820), y(85.5));
+  g.moveTo(X(590), yb(85.5)); g.lineTo(X(820), yb(85.5));
+  g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = "#e6c27a";
+  g.lineWidth = 2;
+  [[31,40],[58,67]].forEach(([a,b]) => {
+    g.beginPath();
+    g.moveTo(X(605), y(b)); g.lineTo(X(625), y(a));
+    g.moveTo(X(605), yb(b)); g.lineTo(X(625), yb(a));
+    g.stroke();
+  });
+
+  // Horizontal stage names along the bottom of the drawing
+  g.fillStyle = "#d7e3f0";
+  g.font = "11px sans-serif";
+  g.textAlign = "center";
+
+
+  g.fillStyle = "#93a4b8";
+  g.font = "12px sans-serif";
+  g.textAlign = "left";
+  g.fillText("Updated assembly cross-section, axial scale from the latest geometry", 16, 18);
+
+  renderChips(data, stations, W);
+}
+
+function renderChips(data, stations, W) {
+  const host = $("stagechips");
+  const canvas = $("engine");
+  const cssW = canvas.clientWidth || W;
+  host.innerHTML = "";
+  sections.forEach((sec, i) => {
+    const [label, id, z] = sec;
+    const st = stations[id];
+    const chip = document.createElement("div");
+    chip.className = "chip row" + (i % 4);
+    const x = xOf(z, W) / W * cssW;
+    chip.style.left = x + "px";
+    const t = st ? fmt(st.tt_c, 0) + "°C" : "—";
+    const pr = st ? fmt(st.pt_kpa, 1) + " kPa" : "—";
+    chip.innerHTML = "<b>" + label + "</b><span class='t'>" + t + "</span><span class='p'>" + pr + "</span>";
+    host.appendChild(chip);
+  });
+}
+
+function drawDial(canvas, angle) {
+  const g = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  g.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, r = 34;
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.strokeStyle = "#3a4a60";
+  g.lineWidth = 6;
+  g.stroke();
+  const a = (-90 + angle * 4.5) * Math.PI / 180;
+  g.beginPath();
+  g.moveTo(cx, cy);
+  g.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4));
+  g.strokeStyle = "#7ec8ff";
+  g.lineWidth = 3;
+  g.stroke();
+  g.fillStyle = "#e7eef7";
+  g.beginPath();
+  g.arc(cx, cy, 3, 0, Math.PI * 2);
+  g.fill();
+}
+
+function buildDials() {
+  const host = $("dials");
+  host.innerHTML = "";
+  for (let i = 0; i < 5; i++) {
+    const d = document.createElement("div");
+    d.className = "dial";
+    d.innerHTML = '<div class="name">Stator ' + (i + 1) + '</div><canvas width="92" height="92"></canvas><div class="val">0.0°</div><input type="range" min="-20" max="20" step="0.5" value="0">';
+    host.appendChild(d);
+    const canvas = d.querySelector("canvas");
+    const range = d.querySelector("input");
+    const val = d.querySelector(".val");
+    const sync = () => {
+      vanes[i] = Number(range.value);
+      val.textContent = vanes[i].toFixed(1) + "°";
+      drawDial(canvas, vanes[i]);
+      schedule();
+    };
+    range.addEventListener("input", sync);
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      range.value = Math.max(-20, Math.min(20, Number(range.value) + (e.deltaY < 0 ? 0.5 : -0.5)));
+      sync();
+    }, { passive: false });
+    drawDial(canvas, 0);
+  }
+}
+
+function render(data) {
+  last = data;
+  $("thrust").textContent = fmt(data.thrust_n, 1);
+  $("thrust-lbf").textContent = fmt(data.thrust_lbf, 1) + " lbf";
+  $("status").textContent = data.status || "";
+  const ign = $("ignition");
+  if (data.ab_lit) { ign.textContent = "Ignition LIT"; ign.className = "toggle lit"; }
+  else if (ignition) { ign.textContent = "Ignition ARMED"; ign.className = "toggle armed"; }
+  else { ign.textContent = "Ignition OFF"; ign.className = "toggle"; }
+  const metrics = [
+    ["RPM", fmt(data.rpm, 0)],
+    ["Air flow", fmt(data.air_mass_flow_kg_s, 2) + " kg/s"],
+    ["Fuel", fmt(data.main_fuel_flow_kg_s, 3) + " kg/s"],
+    ["AB fuel", fmt(data.ab_fuel_flow_kg_s, 3) + " kg/s"],
+    ["OPR", fmt(data.opr, 2)],
+    ["TIT", fmt((data.tit_k || 0) - 273.15, 0) + " °C"],
+    ["EGT", fmt((data.egt_k || 0) - 273.15, 0) + " °C"],
+    ["Exit Mach", fmt(data.exit_mach, 2)]
+  ];
+  $("metrics").innerHTML = metrics.map(([k, v]) => '<div class="metric"><span>' + k + '</span><b>' + v + '</b></div>').join("");
+  $("stations").innerHTML = (data.stations || []).map(s =>
+    "<tr><td>" + s.name + "</td><td>" + fmt(s.tt_c, 1) + "</td><td>" + fmt(s.ts_c, 1) + "</td><td>" + fmt(s.pt_kpa, 1) + "</td><td>" + fmt(s.ps_kpa, 1) + "</td><td>" + fmt(s.mach, 2) + "</td><td>" + fmt(s.velocity_m_s, 1) + "</td></tr>"
+  ).join("");
+  draw(data);
+}
+
+async function run() {
+  const t0 = performance.now();
+  const res = await fetch("/api/sim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+  const data = await res.json();
+  data._ms = performance.now() - t0;
+  render(data);
+}
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => run().catch(err => { $("status").textContent = String(err); }), 40);
+}
+
+["throttle", "ab"].forEach(id => {
+  $(id).addEventListener("input", () => {
+    $(id + "-val").textContent = $(id).value + "%";
+    schedule();
+  });
+});
+const decimals = {
+  ambient_temperature_k: 1,
+  ambient_pressure_pa: 0,
+  flight_speed_m_s: 1,
+  fuel_lhv_mj: 1,
+  fuel_flow_idle_kg_s: 3,
+  fuel_flow_full_kg_s: 3,
+  ab_fuel_flow_full_kg_s: 3
+};
+Object.keys(decimals).forEach(id => {
+  const el = $(id);
+  const tidy = () => {
+    const v = Number(el.value);
+    el.value = (Number.isFinite(v) ? v : 0).toFixed(decimals[id]);
+  };
+  tidy();
+  el.addEventListener("input", schedule);
+  el.addEventListener("blur", tidy);
+});
+$("ignition").addEventListener("click", () => { ignition = !ignition; schedule(); });
+
+const hash = new URLSearchParams(location.search);
+if (hash.has("throttle")) {
+  $("throttle").value = hash.get("throttle");
+  $("throttle-val").textContent = $("throttle").value + "%";
+}
+if (hash.get("ab") === "1") ignition = true;
+if (hash.has("abpct")) {
+  $("ab").value = hash.get("abpct");
+  $("ab-val").textContent = $("ab").value + "%";
+}
+buildDials();
+fetch("/api/spec").then(r => r.json()).then(spec => {
+  $("notes").innerHTML = (spec.geometry_notes || []).map(n => "<li>" + n + "</li>").join("")
+    + "<li>Model defaults used so the shaft can balance: incidence half-efficiency 60°, main fuel 0.020 kg/s at idle to 0.038 kg/s at full throttle, afterburner fuel 0.025 kg/s at 100% AB throttle. The earlier 0.013 / 0.065 kg/s fuel schedule and 12° incidence half-width do not produce a physical steady state on this geometry.</li>"
+    + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
+    + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>";
+}).catch(() => {});
+run();
+
+const player = $("player");
+const musicBtn = $("music");
+function syncMusic() { musicBtn.textContent = player.paused ? "Play" : "Pause"; }
+musicBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (player.paused) player.play().catch(() => {});
+  else player.pause();
+});
+player.addEventListener("play", syncMusic);
+player.addEventListener("pause", syncMusic);
+function tryPlay() { player.play().then(syncMusic).catch(syncMusic); }
+tryPlay();
+function unlock() {
+  if (player.paused) tryPlay();
+  window.removeEventListener("pointerdown", unlock);
+  window.removeEventListener("keydown", unlock);
+}
+window.addEventListener("pointerdown", unlock);
+window.addEventListener("keydown", unlock);
+</script>
+</body>
+</html>

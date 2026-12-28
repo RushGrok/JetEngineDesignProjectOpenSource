@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beethoven No. 8</title>
+  <meta name="description" content="Beethoven No. 8, an open-source five-stage turbojet by Colton Sullivan, with Beethoven's Symphony No. 8, first movement.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1 class="wordmark">Beethoven No. 8</h1>
+  </header>
+
+  <section class="sim" aria-labelledby="sim-title">
+    <h2 id="sim-title">Simulation</h2>
+    <p>The cleaned combined assembly, with the simulation flow running through it.</p>
+    <div class="stage">
+      <img src="images/new_engine_cutaway.png" alt="Cutaway of the cleaned Beethoven No. 8 assembly, inlet diffuser on the left">
+      <canvas id="flow" aria-hidden="true"></canvas>
+    </div>
+    <p class="legend"><span class="air">Air</span><span class="fuel">Fuel</span><span class="fire">Combustion</span><span class="exh">Exhaust</span></p>
+  </section>
+
+  <main>
+    <section class="player" aria-labelledby="music-title">
+      <p class="eyebrow">Symphony No. 8 in F major, Op. 93</p>
+      <h1 id="music-title">I. Allegro vivace e con brio</h1>
+      <p class="lede">Ludwig van Beethoven. Public-domain recording from Musopen, via Wikimedia Commons.</p>
+
+      <div class="controls">
+        <button type="button" id="play" class="play" aria-pressed="false">
+          <span class="play-icon" aria-hidden="true"></span>
+          <span id="play-label">Play Symphony No. 8</span>
+        </button>
+        <button type="button" id="mute" class="mute" aria-pressed="false">Mute</button>
+        <label class="volume" for="volume">Volume
+          <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+        </label>
+        <p id="status" class="status" role="status">Browsers do not start sound until you click. Use the button, or click anywhere on this page.</p>
+      </div>
+
+      <audio id="symphony" controls preload="metadata" src="audio/beethoven_symphony_no8_mvt1.mp3">
+        Your browser does not support audio playback.
+        <a href="audio/beethoven_symphony_no8_mvt1.mp3">Download the first movement</a>.
+      </audio>
+    </section>
+
+    <section class="about">
+      <h2>The engine</h2>
+      <p>Beethoven No. 8 is an open-source five-stage turbojet with variable stator vanes, made by Colton Sullivan.</p>
+      <p>
+        <a href="https://github.com/RushGrok/JetEngineDesignProjectOpenSource">Project repository</a>
+        ·
+        <a href="https://www.youtube.com/watch?v=ft06jlz_BXk">Build video</a>
+      </p>
+    </section>
+
+    <section class="credit">
+      <h2>Recording</h2>
+      <p>Ludwig van Beethoven, Symphony No. 8 in F major, Op. 93, I. Allegro vivace e con brio. Recording released by Musopen and marked public domain on Wikimedia Commons. The performer is not named on the source page.</p>
+      <p>
+        <a href="https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._8_in_f_major,_op._93_-_i._allegro_vivace_e_con_brio.ogg">Source and license on Wikimedia Commons</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="player.js"></script>
+  <script src="simulation.js"></script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+Afterburner radial spray-bar fuel rail
+=====================================
+
+Units: millimeters. Engine axis: Z. Exhaust flow: +Z. Y is up.
+Based on /workspace/afterburner-revised/.
+
+Scaling from NACA RM E55L12
+---------------------------
+The report's burner is 53 in long and 26.75 in in diameter. Its radial spray
+bars are approximately 30 in upstream of the flameholder.
+
+Diameter scale:
+  26.75 in x 25.4 = 679.45 mm
+  184 mm / 679.45 mm = 0.2708
+  30 in x 25.4 x 0.2708 = 206.4 mm
+  Target Z = 605.0 - 206.4 = 398.6 mm
+
+Length scale, as a cross-check:
+  326.4 mm / (53 in x 25.4) = 0.2425
+  30 in x 25.4 x 0.2425 = 184.8 mm
+  Target Z = 605.0 - 184.8 = 420.2 mm
+
+Both scaled stations fall inside the turbine. The stage 3 rotor ends at
+Z = 469.4 mm, and the afterburner casing starts at Z = 498.6 mm. Only
+106.4 mm separates the start of the afterburner casing from the flameholder.
+
+Modeled station
+---------------
+Spray-bar centerline: Z = 505.0 mm.
+Distance upstream of the flameholder leading edge at Z = 605.0 mm: 100.0 mm.
+This is 48.5% of the 206.4 mm diameter-scaled target, or 106.4 mm shorter.
+
+The bars sit midway between the inlet struts, near the front of the afterburner.
+The gap between the casing joint (Z = 498.6 mm) and the strut leading edges
+(Z = 502.0 mm) is only 3.4 mm, too small for the bars, manifold and inlet fitting
+with practical edge clearance. The complete fuel rail occupies Z = 501.7 to
+508.3 mm, leaving 3.1 mm to the casing joint. This station is 25 mm farther
+upstream than the README's suggested Z = 530 mm ring.
+
+Fuel rail geometry
+------------------
+- Complete ring: 12 evenly spaced radial spray bars, 30 degrees apart.
+- Main cutaway: 5 complete bars at -30, -60, -90, -120 and -150 degrees,
+  matching the engine's lower-half cutaway. The two bars lying on the cutaway
+  plane (0 and 180 degrees) are omitted from this cutaway and retained in the
+  separate full-ring model.
+- Inlet struts are at -15, -45, -75, -105, -135 and -165 degrees.
+- Bars: 3.0 mm outside diameter, 1.6 mm bore. Inner tips at R = 31.0 mm.
+- Each bar has six 1.0 mm orifices facing downstream (+Z), distributed by
+  equal annular area at R = 38.33, 49.85, 59.17, 67.20, 74.38 and 80.92 mm.
+  The outermost orifice is inside the liner's 85.5 mm inner radius.
+- External circular manifold: centerline R = 103 mm, 5.0 mm outside diameter,
+  3.0 mm bore. Fuel inlet at -165 degrees, outside the shell.
+- All shell penetrations are at Z = 505 mm, ahead of the liner at Z = 590 mm.
+
+Clearances and modifications
+----------------------------
+- The afterburner casing has 3.4 mm diameter clearance holes for the 3.0 mm bars.
+- The bottom spray bar passes through the bottom mounting foot. The circular
+  manifold also passes through a 5.6 mm diameter tunnel in that foot, keeping
+  the manifold above the foot's bottom mounting surface at Y = -112 mm.
+  A physical build would need a split manifold or split foot to assemble this
+  tunnel. The tunnel and its effect on the mounting foot have not been
+  structurally analyzed.
+- Minimum clearance to inlet struts: 5.14 mm.
+- Clearance to the strut hub ring: 2.00 mm.
+- Clearance to the centerbody at the injection plane: 6.70 mm. The centerbody
+  reaches R = 26 mm farther downstream, 5 mm inside the R = 31 mm bar tips.
+- Mounting bosses touch the outside of the casing by design.
+- Boolean checks found no overlapping volume between the fuel rail and the
+  modified casing or the other watertight engine parts.
+- Fuel rails and modified casings are watertight, single solids.
+- All other engine parts are unchanged. The compressor fuel system was not changed.
+
+This is a geometric concept model; fuel flow, mixing and combustion have not
+been simulated.
+
+Files
+-----
+hot_side_with_afterburner_fuel_rail.stl
+    Main assembly: revised hot-side cutaway with the cutaway fuel rail.
+afterburner_fuel_rail_only.stl
+    Cutaway fuel rail alone, in engine coordinates.
+hot_side_with_full_360_fuel_rail.stl
+    Alternative assembly: same engine cutaway with the complete 12-bar fuel rail.
+afterburner_fuel_rail_full_360.stl
+    Complete 12-bar fuel rail alone.
+07_afterburner_casing_with_fuel_ports.stl
+    Afterburner casing with ports for the cutaway fuel rail.
+07_afterburner_casing_with_full_ring_ports.stl
+    Afterburner casing with ports for the full-ring fuel rail.
+
+renders/01_longitudinal_section.png
+renders/02_assembled_isometric.png
+renders/03_end_views.png
+renders/04_fuel_rail_only.png
+
+verification.json
+    Dimensions and clearance checks.
+build_spraybars.py, render_spraybars.py, verify_saved.py, zrender.py
+    Build, render and verification scripts. Run with /tmp/tjenv/bin/python.

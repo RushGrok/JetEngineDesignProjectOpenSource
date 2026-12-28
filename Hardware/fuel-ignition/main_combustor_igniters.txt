@@ -1,0 +1,103 @@
+Main combustor TEB igniter injectors
+===================================
+
+Mechanical CAD concept only. Units: millimeters.
+Engine axis: Z. Flow: +Z. Y is up.
+Angles: 0 degrees = +X, positive toward +Y.
+Based on /workspace/fuel-system/new-model/compressor_with_fuel_system_peacesign.stl.
+The igniter architecture matches the afterburner bolt-in igniters.
+
+Stations and clocking
+---------------------
+- Two opposite igniters centered at Z = 351.5 mm.
+- Lower igniter: 240 degrees (-120 degrees), on the retained lower casing.
+- Upper igniter: 60 degrees, on the upper half removed by the existing cutaway.
+- These angles are 90 degrees from the afterburner igniters at -30 and 150 degrees.
+- Flanges occupy Z = 339.0 to 364.0 mm.
+- At 240 degrees the casing ends at Z = 365.2 mm; the model cut plane is Z = 365.3 mm.
+  The flange ends 1.2 mm before the casing end and 1.3 mm before the model cut.
+- Main fuel ring: Z = 355.0 mm, R = 65.0 mm.
+- Fuel nozzle tips: Z = 364.5 mm, R = 59.0 mm.
+
+Existing compressor geometry
+----------------------------
+- Outer casing: inner radius 84.0 mm, outer radius 99.5 mm, wall 15.5 mm.
+- At the aft end, the retained casing covers 180 to 360 degrees (Y <= 0).
+- Diffuser at 240 degrees, Z = 351.5 mm: approximately R = 77.21 to 77.67 mm,
+  about 0.46 mm thick. It tapers and ends farther upstream at some other angles.
+- Inner wall: R = 42.0 to 45.5 mm.
+- The bottom mounting foot begins near 246 degrees beside the lower igniter.
+
+Igniter geometry
+----------------
+- Curved external rounded-rectangular flange, seated on R = 99.5 mm.
+- Flange: 23 mm circumferential by 25 mm axial. The afterburner flange is
+  26 mm circumferential. Both main-combustor flanges were narrowed to give
+  the lower flange more clearance to the bottom mounting foot. The original
+  26 mm width would not intersect the foot but would leave only about 0.10 mm.
+- Four M3 hex-bolt representations with washers per flange.
+  Flange clearance holes: 3.4 mm diameter.
+- Casing and diffuser: 6.6 mm diameter through-port for each 6.0 mm stem.
+- Four 3.1 mm diameter blind bolt holes per mounted igniter.
+  Holes are 5.0 mm deep at the flange center. At least 10.5 mm of the casing
+  remains beneath the holes.
+- External hollow hex feed fitting extends to R = 120.5 mm.
+- Straight stem ends at R = 70.5 mm, outside the fuel ring.
+- Discharge outlet: Z = 354.5 mm, R = 74.0 mm.
+  It points inward and downstream, 33.7 degrees from the inward radial
+  direction, toward Z = 364.5 mm and R = 59.0 mm in the same radial plane.
+- Internal passage: 2.4 mm diameter, narrowing toward the outlet.
+
+Clearances
+----------
+- Both igniters to fuel ring: 3.26 mm.
+- 60-degree igniter to fuel nozzle at 67.5 degrees: 8.01 mm.
+- 240-degree igniter to fuel nozzle at 247.5 degrees: 8.01 mm.
+- 240-degree igniter to peace-sign bar at 225 degrees: 14.94 mm.
+- 240-degree igniter to bottom mounting foot: 1.60 mm (tightest external clearance).
+- 240-degree igniter to side feed at 202.5 degrees: 39.86 mm.
+- 240-degree stem to diffuser port: 0.30 mm radial clearance.
+- Flanges contact the casing by design.
+- No meaningful overlapping volume was found. The lower igniter-to-casing
+  check reports 0.000006 mm3, a numerical residual at the seating surface.
+- Both igniter bodies and all eight bolts are watertight solids.
+- Fuel ring, nozzles, side feed, and peace-sign mount are preserved byte-for-byte.
+
+The original compressor mesh has pre-existing nonmanifold edges and consists
+of separate components. Combined assemblies therefore are not single watertight
+solids. See verification.json for details.
+
+This is a geometric concept. Threads are simplified; seals, fastener strength,
+flow, and combustion have not been analyzed.
+
+Files
+-----
+compressor_with_fuel_and_igniters.stl
+    Main cutaway assembly, with the lower igniter at 240 degrees.
+compressor_with_fuel_and_both_igniters.stl
+    Same cutaway compressor with both igniters. The 60-degree igniter has no
+    mounting casing in this view.
+compressor_with_fuel_and_both_igniters_supported.stl
+    Both igniters with a supplementary upper aft casing shell.
+main_combustor_igniters_only.stl
+    Both igniters in engine coordinates.
+main_combustor_igniter_cutaway.stl
+    Lower igniter alone.
+fuel_system_peacesign_and_igniters.stl
+    Fuel system, peace-sign mount, and both igniters.
+compressor_casing_with_igniter_ports.stl
+    Retained compressor casing with lower igniter port and blind bolt holes.
+compressor_diffuser_with_igniter_port.stl
+    Diffuser with lower igniter clearance port.
+supplementary_upper_casing_with_igniter_ports.stl
+    Optional upper shell from Z = 330.0 to 365.2 mm, with ports for the
+    60-degree igniter and clearance for the existing peace-sign support.
+
+renders/01_longitudinal_section.png
+renders/02_assembled_isometric.png
+renders/03_flange_closeup.png
+renders/04_clocking.png
+
+verification.json
+build_igniters.py, verify_igniters.py, render_igniters.py, zrender.py
+    Run with /tmp/tjenv/bin/python. Run build_igniters.py before rendering.
