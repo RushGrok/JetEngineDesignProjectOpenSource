@@ -154,3 +154,32 @@ figcaption {
   .gallery { grid-template-columns: 1fr; }
   .player { padding: 20px; }
 }
+
+.mute {
+  appearance: none;
+  border: 1px solid #c6a15a;
+  background: transparent;
+  color: #f0d48a;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d7e1ec;
+  font-size: 14px;
+}
+.volume input { width: 140px; accent-color: #e0b84e; }
+.sim { margin-top: 28px; }
+.stage { position: relative; margin-top: 12px; }
+.stage img { display: block; width: 100%; height: auto; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.legend { display: flex; gap: 16px; color: #8ea0b5; font-size: 13px; }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.legend .air::before { background: #3eb6ff; }
+.legend .fuel::before { background: #ffd15a; }
+.legend .fire::before { background: #ff6a2c; }
+.legend .exh::before { background: #ff5d73; }

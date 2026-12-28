@@ -23,6 +23,10 @@
           <span class="play-icon" aria-hidden="true"></span>
           <span id="play-label">Play Symphony No. 8</span>
         </button>
+        <button type="button" id="mute" class="mute" aria-pressed="false">Mute</button>
+        <label class="volume" for="volume">Volume
+          <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+        </label>
         <p id="status" class="status" role="status">Browsers do not start sound until you click. Use the button, or click anywhere on this page.</p>
       </div>
 
@@ -40,6 +44,16 @@
         ·
         <a href="https://www.youtube.com/watch?v=ft06jlz_BXk">Build video</a>
       </p>
+    </section>
+
+    <section class="sim" aria-labelledby="sim-title">
+      <h2 id="sim-title">Simulation</h2>
+      <p>The cleaned combined assembly, with the simulation flow running through it.</p>
+      <div class="stage">
+        <img src="images/new_engine_cutaway.png" alt="Cutaway of the cleaned Beethoven No. 8 assembly, inlet diffuser on the left">
+        <canvas id="flow" aria-hidden="true"></canvas>
+      </div>
+      <p class="legend"><span class="air">Air</span><span class="fuel">Fuel</span><span class="fire">Combustion</span><span class="exh">Exhaust</span></p>
     </section>
 
     <section class="gallery" aria-label="Engine gallery">
@@ -71,5 +85,6 @@
   </main>
 
   <script src="player.js"></script>
+  <script src="simulation.js"></script>
 </body>
 </html>
