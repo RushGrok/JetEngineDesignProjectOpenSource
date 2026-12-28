@@ -123,6 +123,33 @@ Build video: [Turbojet Engine with Variable-Pitch Blade Control](https://www.you
 
 The three turbine rotors use the rooted turbo-blade shape that was already on the compressor rotors. Each turbine rotor has 30 of those blades, spaced 12° apart, set into the disk. Stage 3 is mirrored along the engine axis and shifted aft so the blades clear the nozzle-guide trailing edges, and its radial size is reduced 1.5% so the swept tips clear the shroud.
 
+## Segments
+
+Detailed work happens in one segment folder at a time. Each folder is that part of the current engine, cut from the full-engine mesh. The original files in `Hardware/` stay where they are, including both whole-engine STLs and the numbered bodies in `parts.zip`.
+
+When a segment needs the rest of the engine for fit, use the low-detail copy, `Hardware/whole_engine_low_detail/whole_engine_low_detail.stl`. That file is 3,372,584 bytes and 67,450 triangles. The full-detail mesh it came from is 24,682,984 bytes and 493,658 triangles.
+
+| Folder | Axial span | What is in it |
+| --- | --- | --- |
+| `Hardware/00_high_bypass_inlet_fan/` | Ahead of Z = −20.2 mm | New front segment. The fan geometry has not been built. |
+| `Hardware/01_inlet/` | −20.2 to 34.8 mm | Inlet and inlet guide vanes |
+| `Hardware/02_compressor_stage_1/` | 34.8 to 83.6 mm | Compressor stage 1 |
+| `Hardware/03_compressor_stage_2/` | 83.6 to 141.6 mm | Compressor stage 2 |
+| `Hardware/04_compressor_stage_3/` | 141.6 to 199.6 mm | Compressor stage 3 |
+| `Hardware/05_compressor_stage_4/` | 199.6 to 257.6 mm | Compressor stage 4 |
+| `Hardware/06_compressor_stage_5/` | 257.6 to 301.4 mm | Compressor stage 5 |
+| `Hardware/07_combustor/` | 301.4 to 365.4 mm | Combustor |
+| `Hardware/08_turbine_stage_1/` | 365.4 to 406.4 mm | Turbine stage 1 |
+| `Hardware/09_turbine_stage_2/` | 406.4 to 438.4 mm | Turbine stage 2 |
+| `Hardware/10_turbine_stage_3/` | 438.4 to 498.6 mm | Turbine stage 3, including the exhaust taper |
+| `Hardware/11_afterburner/` | 498.6 to 544.8 mm | Afterburner |
+| `Hardware/12_variable_nozzle/` | 544.8 mm to the mesh end | Open variable nozzle |
+| `Hardware/whole_engine_low_detail/` | Whole current engine | Low-detail fit reference |
+
+A triangle that crosses a station is clipped on that plane. Each segment README gives the join to its neighbors. Numbered bodies that sit entirely inside one span are named in that folder. Fifty-one bodies cross a cut, including the shaft and the long casings. Those stay in `parts.zip`, and the segment mesh still has the portion that falls inside the span.
+
+The inlet cut is at Z = 34.8 mm, where the stage-1 rotor blades start, rather than at the compressor-casing start of Z = 36.0 mm. Compressor cuts after that are halfway between a stator and the next rotor. Stage 5 ends at the combustor casing, Z = 301.4 mm. Turbine stage 3 includes the exhaust taper back to the afterburner at Z = 498.6 mm. The full-engine mesh ends at Z = 604.2 mm, 1.6 mm short of the written nozzle tip at 605.8 mm.
+
 ![The curved dovetail root used on the turbine blades](Hardware/turbine-blades/blade_root_closeup.png)
 
 The root is a curved dovetail. It follows the cambered root chord, with a waisted shank between the lower dovetail and the hub collar. A separate three-lobe fir-tree root was modeled for a stage 3 exhaust blade, but the blades on the three turbine rotors use this curved dovetail.
