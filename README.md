@@ -160,9 +160,9 @@ On that blade, the stagger from the engine axis is 12° at the root and 70° at 
 
 ## Simulation
 
-The [C++ simulation](Hardware/SIMULATION/) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
+The [C++ simulation](SIMULATION/) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
 
-![C++ simulator panel at 100% throttle with the afterburner lit](Hardware/SIMULATION/panel_cpp.png)
+![C++ simulator panel at 100% throttle with the afterburner lit](SIMULATION/panel_cpp.png)
 
 *The panel at 100% main throttle with the afterburner lit and all five stators at 0°.*
 
@@ -175,18 +175,18 @@ Linux or macOS, with a C++17 compiler and `make`.
 ```bash
 git clone https://github.com/RushGrok/JetEngineDesignProjectOpenSource.git
 cd JetEngineDesignProjectOpenSource
-make -C Hardware/SIMULATION
-Hardware/SIMULATION/turbojet_sim
+make -C SIMULATION
+SIMULATION/turbojet_sim
 ```
 
 Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). Use `--port 8766` to choose another port.
 
-On a Mac you can also double-click `Hardware/SIMULATION/Run Turbojet Sim.command`, which builds and starts the simulator.
+On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`, which builds and starts the simulator.
 
 Run the built-in test cases with:
 
 ```bash
-make -C Hardware/SIMULATION test
+make -C SIMULATION test
 ```
 
 Stop the panel with Ctrl+C.
@@ -204,9 +204,18 @@ Earlier packaging notes are in [NOTES.md](NOTES.md).
 
 | Folder | What is in it |
 | --- | --- |
-| [Hardware](Hardware/) | Whole-engine files, the [combined assembly](Hardware/assembly/), [fuel and ignition details](Hardware/fuel-ignition/), and the [C++ simulator](Hardware/SIMULATION/) |
+| [Hardware](Hardware/) | Whole-engine files, the [combined assembly](Hardware/assembly/), and [fuel and ignition details](Hardware/fuel-ignition/) |
 | [Compressor](Compressor/) | Compression side, from the inlet to the cut at Z = 365.3 mm |
 | [Combustion](Combustion/) | Revised hot side, from that cut through the nozzle |
+| [SIMULATION](SIMULATION/) | C++17 station model, browser panel, and the earlier Python simulator |
+
+## Run
+
+The station simulator also runs in the browser on GitHub Pages:
+
+[https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html)
+
+GitHub Pages serves the same C++ model compiled to WebAssembly. The local C++ server is in `SIMULATION/`.
 
 ## License
 

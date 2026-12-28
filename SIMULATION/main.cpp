@@ -214,8 +214,12 @@ void handle_client(int client_fd, const std::string& base_dir) {
         auto in = parse_sim_input(body);
         auto res = turbojet::solve(in);
         send_response(client_fd, 200, "OK", "application/json; charset=utf-8", turbojet::result_to_json(res));
-    } else if (method == "GET" && path == "/audio/beethoven_symphony_no8_mvt1.mp3") {
+    } else if (method == "GET" && (path == "/audio/beethoven_symphony_no8_mvt1.mp3"
+                                  || path == "/docs/audio/beethoven_symphony_no8_mvt1.mp3")) {
         std::string audio = read_file_all(base_dir + "/audio/beethoven_symphony_no8_mvt1.mp3");
+        if (audio.empty()) {
+            audio = read_file_all(base_dir + "/../docs/audio/beethoven_symphony_no8_mvt1.mp3");
+        }
         if (audio.empty()) {
             send_response(client_fd, 404, "Not Found", "text/plain", "audio not found");
         } else {
