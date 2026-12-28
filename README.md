@@ -20,6 +20,45 @@ Six external bypass tubes carry air from after compressor stage 4 to the return 
 
 Details are in the [assembly notes](Hardware/assembly/README.md).
 
+
+## Full engine
+
+![Shaded cutaway of the full Beethoven No. 8 engine](Hardware/cutaways/full_engine_cutaway.png)
+
+The full engine, shown as a side cutaway from the inlet diffuser through the compressor, the combustor, the turbine, and the afterburner to the nozzle.
+
+## Combustor side
+
+![Cutaway of the combustor side with the main fuel ring, peace-sign support, and TEB igniters](Hardware/cutaways/combustor_side_cutaway.png)
+
+The combustor side is the aft end of the compression section, where the main fuel ring and the main combustor igniters sit, just ahead of the cut at Z = 365.3 mm.
+
+The main fuel ring is at Z = 355 mm, on a centerline radius of 65 mm, with eight nozzles pointing downstream. It was first held only by its side feed. Three small saddle clamps were added and then rejected. The replacement is the peace-sign support: three thin crossbars, one straight up at 90° and two down and outward at 225° and 315°, so the ring is held without the rejected clamps. In the combined assembly the back of that support was opened around the turbine shaft and front bearing hub.
+
+![Aft view of the peace-sign fuel ring support](Hardware/cutaways/combustor_fuel_support.png)
+
+Ignition on this side uses two opposite bolt-in triethylborane injectors, matching the afterburner. They were first clocked 90° from the afterburner pair, at 60° and 240°. Those positions sat on the bypass tubes, so both igniters were later turned to 150° and 330°. The picture above shows the earlier 60° and 240° positions. The outlets point inward and downstream toward the fuel nozzle tips.
+
+![Longitudinal section of the main combustor igniters, fuel ring, and nozzle tips](Hardware/cutaways/combustor_igniter_section.png)
+
+## Hot side
+
+![Cutaway of the hot side with the afterburner fuel rail, TEB igniter, flame holder, and perforated liner](Hardware/cutaways/hot_side_cutaway.png)
+
+The hot side runs from the cut at Z = 365.3 mm through the turbine and the revised afterburner to the nozzle at Z = 885 mm.
+
+The afterburner fuel is twelve radial spray bars on an external manifold. Scaling the spray-bar station in NACA RM E55L12 to this engine put that station inside the turbine, so the bars were placed near the front of the afterburner instead, at Z = 505 mm. That is 100 mm upstream of the flame holder. The bars sit between the inlet struts, and the shell penetrations stay ahead of the perforated liner, which starts at Z = 590 mm.
+
+![Longitudinal section of the afterburner spray bars, showing the scaled station inside the turbine](Hardware/cutaways/hot_side_spraybar_section.png)
+
+Ignition is a triethylborane spray system. Two bolt-in injectors sit opposite each other at Z = 530 mm, 25 mm downstream of the spray bars and 75 mm upstream of the flame holder, so the igniter discharge meets the fuel spray before it reaches the V-gutter. The main combustor was then given the same two bolt-in triethylborane igniters.
+
+![Longitudinal section of the afterburner igniters between the spray bars and the flame holder](Hardware/cutaways/hot_side_igniter_section.png)
+
+The afterburner was lengthened and given a two-ring V-gutter flame holder and a perforated liner. The liner runs from Z = 590 mm to Z = 820 mm, with 918 holes of 3.0 mm on an 8.0 mm pitch, 11.0% open area, and a 5.0 mm gap to the casing. The notes describe that gap as a cooling and damping annulus, and the 11.0% open area matches the NACA figure used for the liner.
+
+![Top cutaway of the revised hot side, showing the V-gutter flame holder and the perforated liner](Hardware/cutaways/hot_side_perforated_liner.png)
+
 ## Fuel
 
 ### Main combustor fuel
