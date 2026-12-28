@@ -16,6 +16,15 @@ Side cutaway. Inlet on the left.
 
 Variable stator vane control at the CAD neutral, 0°.
 
+
+## Folders
+
+- `Hardware/` holds the whole-engine files, the rendered views, the simulator, and the other files from December 28.
+- `Compressor/` is the compression side, cut at Z = 365.3 mm, with a low-detail copy.
+- `Combustion/` is the combustion side, the revised hot side, from the cut at Z = 365.3 mm through the nozzle, with a low-detail copy.
+
+What changed on December 28 is written in [NOTES.md](NOTES.md).
+
 ## Run
 
 Python 3.9 or newer. No extra packages.
@@ -23,24 +32,24 @@ Python 3.9 or newer. No extra packages.
 ```bash
 git clone https://github.com/RushGrok/JetEngineDesignProjectOpenSource.git
 cd JetEngineDesignProjectOpenSource
-python3 SIMULATION/turbojet_sim.py
+python3 Hardware/SIMULATION/turbojet_sim.py
 ```
 
 Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The server does not open a browser unless you pass `--open`.
 
-On a Mac you can also double-click `SIMULATION/Run Turbojet Sim.command`.
+On a Mac you can also double-click `Hardware/SIMULATION/Run Turbojet Sim.command`.
 
 Check the blank-input gate:
 
 ```bash
-python3 SIMULATION/turbojet_sim.py --self-test
+python3 Hardware/SIMULATION/turbojet_sim.py --self-test
 ```
 
 Stop the panel with Ctrl+C in the terminal that started it.
 
 ## Panel
 
-![Simulator panel at 50% throttle](SIMULATION/panel.png)
+![Simulator panel at 50% throttle](Hardware/SIMULATION/panel.png)
 
 The shot is at 50% throttle with all five stators at 0°. The defaults are already filled in, and the thrust figure is blank.
 
@@ -69,10 +78,10 @@ Required inputs that are not in the CAD include fuel heating value and fuel flow
 
 | File | Role |
 | --- | --- |
-| `SIMULATION/turbojet_sim.py` | Cycle model and local panel server |
-| `SIMULATION/panel.html` | Instrument page |
-| `SIMULATION/engine.png` | Cutaway used by the panel |
-| `SIMULATION/Run Turbojet Sim.command` | Mac launcher |
+| `Hardware/SIMULATION/turbojet_sim.py` | Cycle model and local panel server |
+| `Hardware/SIMULATION/panel.html` | Instrument page |
+| `Hardware/SIMULATION/engine.png` | Cutaway used by the panel |
+| `Hardware/SIMULATION/Run Turbojet Sim.command` | Mac launcher |
 
 ## Gallery
 
