@@ -2308,21 +2308,14 @@ function applyPilotSettings() {
   nozzleManual=false;
   if($("nozzle-mode").textContent!=="AUTO") $("nozzle-mode").textContent="AUTO";
   $("nozzle-mode").classList.remove("manual");
-  let angles=pilotLookup(PILOT_DRY,pilotMain);
+  // (The pilot tables' stator-angle columns are not applied; the stators are manual.)
   let bleed=pilotBleed(PILOT_DRY,pilotMain);
   if(ignition) {
-    const wet=pilotLookup(PILOT_AB,pilotAB);
-    const t=pilotAB/100;
-    angles=angles.map((v,i)=>v+(wet[i]-v)*t);
     bleed=pilotBleed(PILOT_AB,pilotAB);
   }
   // At high dry throttle and forward speed, closing the bleed gives more thrust.
   const speed=Math.max(0,num("flight_speed_m_s"));
   if(!ignition && ((pilotMain>=87.5 && speed>=20) || (pilotMain>=72.5 && pilotMain<87.5 && speed>=80))) bleed=0;
-  angles.forEach((a,i)=>{
-    a=Math.round(a*2)/2;
-    if(vanes[i]!==a) setVaneAngle(i,a);
-  });
   if(Number($("bleed").value)!==bleed || bleedOverboard) {
     $("bleed").value=String(bleed);
     $("bleed-num").value=String(bleed);
@@ -2405,8 +2398,9 @@ function syncPilotMode() {
     const e=$(id);
     if(e){e.disabled=pilotMode;e.classList.toggle("pilot-locked",pilotMode);}
   });
-  document.querySelectorAll("#dials input").forEach(e=>e.disabled=pilotMode);
-  $("dials").classList.toggle("pilot-locked",pilotMode);
+  // Stator dials are always adjustable, even while the pilot lever is ON.
+  document.querySelectorAll("#dials input").forEach(e=>e.disabled=false);
+  $("dials").classList.remove("pilot-locked");
   $("nozzle-type").value=selectedNozzleType();
   $("nozzle-type").disabled=pilotMode;
   updateHeaderThrottle();
@@ -2461,10 +2455,6 @@ $("startup").addEventListener("click",e=>{
   if(!pilotMode)return;
   e.stopImmediatePropagation();
   setPilotLever(100,true);
-},true);
-$("dials").addEventListener("wheel",e=>{
-  if(!pilotMode)return;
-  if(e.target instanceof HTMLCanvasElement){e.preventDefault();e.stopImmediatePropagation();}
 },true);
 
 if(hash.has("throttle")) {
