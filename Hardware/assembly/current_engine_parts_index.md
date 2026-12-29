@@ -43,8 +43,8 @@ The same numbered files are also in the repository as individual files in [Parts
 | 035 Afterburner-Casing.stl | Afterburner-Casing | Outer casing of the afterburner. | 19.63 to 32.48 in (498.6 to 825.0 mm) | 17,034 |
 | 036 Spray-Bar.stl | Spray-Bar | One of twelve radial afterburner spray bars. | 19.75 to 20.63 in (501.7 to 524.0 mm) | 142,128 |
 | 037 Afterburner-Igniter.stl | Afterburner-Igniter | One of two bolt-in triethylborane igniters for the afterburner. | 20.37 to 21.36 in (517.5 to 542.5 mm) | 10,848 |
-| 038 Flame-Holder.stl | Flame-Holder | Two-ring V-gutter flame holder in the afterburner. | 23.82 to 24.61 in (605.0 to 625.0 mm) | 2,384 |
-| 039 Afterburner-Liner.stl | Afterburner-Liner | Perforated liner inside the afterburner casing. | 23.23 to 32.28 in (590.0 to 820.0 mm) | 67,680 |
+| 038 Flame-Holder.stl | Flame-Holder | Two-ring V-gutter flame holder in the afterburner, full 360 degrees. | 23.82 to 24.61 in (605.0 to 625.0 mm) | 4,728 |
+| 039 Afterburner-Liner.stl | Afterburner-Liner | Perforated liner inside the afterburner casing, full 360 degrees. | 23.23 to 32.28 in (590.0 to 820.0 mm) | 134,912 |
 | 040 Nozzle-Flange.stl | Nozzle-Flange | Flange where the nozzle mounts on the afterburner casing. | 32.48 to 32.95 in (825.0 to 837.0 mm) | 1,176 |
 | 041 Exhaust-Nozzle.stl | Exhaust-Nozzle | Full variable convergent-divergent de Laval nozzle. | 32.80 to 34.84 in (833.0 to 885.0 mm) | 6,720 |
 | 042 Nozzle-Throat.stl | Nozzle-Throat | Throat of the de Laval nozzle. | 34.72 to 34.96 in (882.0 to 888.0 mm) | 672 |
@@ -56,4 +56,4 @@ The same numbered files are also in the repository as individual files in [Parts
 
 ## Triangle count
 
-Parts: 1,487,471 triangles. Scraps: 1,014. Total: 1,488,485, the same as the assembly.
+Parts: 1,557,047 triangles. Scraps: 1,014. Total: 1,558,061, the same as the assembly.

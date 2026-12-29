@@ -44,14 +44,14 @@ To download every part at once, including the small leftover pieces, get [curren
 | 035 | [Afterburner-Casing](035%20Afterburner-Casing.stl) | Outer casing of the afterburner. | 832 KB |
 | 036 | [Spray-Bar](036%20Spray-Bar.stl) | One of twelve radial afterburner spray bars. | 4.0 MB |
 | 037 | [Afterburner-Igniter](037%20Afterburner-Igniter.stl) | One of two bolt-in triethylborane igniters for the afterburner. | 530 KB |
-| 038 | [Flame-Holder](038%20Flame-Holder.stl) | Two-ring V-gutter flame holder in the afterburner. | 116 KB |
-| 039 | [Afterburner-Liner](039%20Afterburner-Liner.stl) | Perforated liner inside the afterburner casing. | 3.2 MB |
+| 038 | [Flame-Holder](038%20Flame-Holder.stl) | Two-ring V-gutter flame holder in the afterburner, full 360 degrees. | 231 KB |
+| 039 | [Afterburner-Liner](039%20Afterburner-Liner.stl) | Perforated liner inside the afterburner casing, full 360 degrees. | 4.7 MB |
 | 040 | [Nozzle-Flange](040%20Nozzle-Flange.stl) | Flange where the nozzle mounts on the afterburner casing. | 58 KB |
 | 041 | [Exhaust-Nozzle](041%20Exhaust-Nozzle.stl) | Full variable convergent-divergent de Laval nozzle. | 328 KB |
 | 042 | [Nozzle-Throat](042%20Nozzle-Throat.stl) | Throat of the de Laval nozzle. | 33 KB |
 | 043 | [Nozzle-Exit](043%20Nozzle-Exit.stl) | Exit plane of the divergent flaps. | 335 KB |
 
-The full-resolution assembly (71.0 MB, 1,488,485 triangles) is [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). Use that one for printing or CAD. `000 Full-Assembly.stl`, plus `001 Inlet-Spike`, `002 Inlet-Diffuser`, `005 Main-Casing` and `036 Spray-Bar`, are simplified copies kept under 5 MB so GitHub's 3D viewer can open them. The full-detail versions of those parts are in [current_engine_parts.zip](../Hardware/assembly/current_engine_parts.zip).
+The full-resolution assembly (74.3 MB, 1,558,061 triangles) is [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). Use that one for printing or CAD. `000 Full-Assembly.stl`, plus `001 Inlet-Spike`, `002 Inlet-Diffuser`, `005 Main-Casing`, `036 Spray-Bar` and `039 Afterburner-Liner`, are simplified copies kept under 5 MB so GitHub's 3D viewer can open them. The full-detail versions of those parts are in [current_engine_parts.zip](../Hardware/assembly/current_engine_parts.zip).
 
 The six bypass tubes and the three rows of turbine guide vanes are joined to the main casing in the assembly mesh, so they are inside [005 Main-Casing](005%20Main-Casing.stl) rather than separate files.
 

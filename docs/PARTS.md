@@ -62,8 +62,8 @@ Side profile, casing on, for the outer parts.
 | Spray-Bar | One of twelve radial afterburner spray bars. | 19.88 in (505 mm) | [Assembly STL](../Hardware/assembly/turbojet_complete_assembly_fixed.stl) |
 | Afterburner-Igniter | One of two bolt-in triethylborane igniters for the afterburner. | 20.87 in (530 mm) | [Assembly STL](../Hardware/assembly/turbojet_complete_assembly_fixed.stl) |
 | Centerbody | Non-rotating fairing around the aft end of the shaft. | 19.61 to 25.00 in (498.2 to 635.0 mm) | [12_afterburner_centerbody.stl](../Combustion/parts/12_afterburner_centerbody.stl) |
-| Flame-Holder | Two-ring V-gutter flame holder in the afterburner. | 23.82 to 24.61 in (605.0 to 625.0 mm) | [08_afterburner_flame_holder.stl](../Combustion/parts/08_afterburner_flame_holder.stl) |
-| Afterburner-Liner | Perforated liner inside the afterburner casing. | 23.23 to 32.28 in (590 to 820 mm) | [11_perforated_liner.stl](../Combustion/parts/11_perforated_liner.stl) |
+| Flame-Holder | Two-ring V-gutter flame holder in the afterburner, full 360 degrees. | 23.82 to 24.61 in (605.0 to 625.0 mm) | [038 Flame-Holder.stl](../Parts/038%20Flame-Holder.stl) |
+| Afterburner-Liner | Perforated liner inside the afterburner casing, full 360 degrees. | 23.23 to 32.28 in (590 to 820 mm) | [039 Afterburner-Liner.stl](../Parts/039%20Afterburner-Liner.stl) |
 | Afterburner-Casing | Outer casing of the afterburner. | 19.63 to 32.48 in (498.6 to 825 mm) | [07_afterburner_casing.stl](../Combustion/parts/07_afterburner_casing.stl) |
 | Exhaust-Nozzle | Full variable convergent-divergent de Laval nozzle. | 32.48 to 39.34 in (825.0 to 999.3 mm) | [de_laval_nozzle.stl](../Hardware/13_de_laval_nozzle/de_laval_nozzle.stl), [de_laval_nozzle.step](../Hardware/13_de_laval_nozzle/de_laval_nozzle.step) |
 | Nozzle-Flange | Flange where the nozzle mounts on the afterburner casing. | 32.48 in (825 mm) | [de_laval_nozzle.step](../Hardware/13_de_laval_nozzle/de_laval_nozzle.step) |

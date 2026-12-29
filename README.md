@@ -100,7 +100,7 @@ Ignition is a triethylborane spray system. Two bolt-in injectors sit opposite ea
 
 ![Longitudinal section of the afterburner igniters between the spray bars and the flame holder](Hardware/cutaways/hot_side_igniter_section.png)
 
-The afterburner was lengthened and given a two-ring V-gutter flame holder and a perforated liner. The liner runs from Z = 590 mm to Z = 820 mm, with 918 holes of 3.0 mm on an 8.0 mm pitch, 11.0% open area, and a 5.0 mm gap to the casing. The notes describe that gap as a cooling and damping annulus, and the 11.0% open area matches the NACA figure used for the liner.
+The afterburner was lengthened and given a two-ring V-gutter flame holder and a perforated liner. In the current engine, the afterburner liner and the flame holder are both full 360-degree parts. The liner runs from Z = 590 mm to Z = 820 mm, with 918 holes of 3.0 mm on an 8.0 mm pitch, 11.0% open area, and a 5.0 mm gap to the casing. The notes describe that gap as a cooling and damping annulus, and the 11.0% open area matches the NACA figure used for the liner.
 
 ![Top cutaway of the revised hot side, showing the V-gutter flame holder and the perforated liner](Hardware/cutaways/hot_side_perforated_liner.png)
 
