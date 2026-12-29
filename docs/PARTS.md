@@ -2,7 +2,7 @@
 
 Named parts of the current combined assembly, [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). The engine axis is Z. The inlet is toward negative Z and the exhaust is toward positive Z. Positions are inches, with millimeters in parentheses.
 
-Part names use at most two words joined by a hyphen, plus a stage number in parentheses where stages repeat. Descriptions are in their own column. File names in the repository are unchanged.
+Part names use at most two words joined by a hyphen, plus a stage number in parentheses where stages repeat. Descriptions are in their own column. File names in the repository are unchanged. The current parts, split out of the assembly, are in [Parts/](../Parts/) as individual files you can open in GitHub's 3D viewer, and in [current_engine_parts.zip](../Hardware/assembly/current_engine_parts.zip) ([index](../Hardware/assembly/current_engine_parts_index.md)). In the assembly mesh, the bypass tubes and the turbine guide vanes are joined to the main casing, so they are inside `005 Main-Casing.stl`.
 
 ## Labeled views
 

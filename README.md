@@ -4,6 +4,14 @@ https://github.com/user-attachments/assets/12488df6-6e42-4c06-ac2b-3c680ed7420a
 
 Beethoven No. 8, made by Colton Sullivan. An open-source five-stage turbojet with variable stator vanes.
 
+## View the 3D parts
+
+You can look at the engine and each of its parts in 3D right here on GitHub. Click a link, and the model opens in GitHub's 3D viewer, where you can turn it with your mouse.
+
+- [All the parts, one file each](Parts/) lists the whole engine first, then every part in order from the inlet at the front to the nozzle at the back.
+- [The whole engine, assembled](Parts/000%20Full-Assembly.stl) is a lighter viewing copy of the full assembly.
+- [Download all the parts as one zip](Hardware/assembly/current_engine_parts.zip) (26 MB).
+
 ## Listen
 
 [Play Beethoven, Symphony No. 8, first movement](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/)
@@ -26,7 +34,7 @@ The exhaust nozzle is now a full-360-degree variable convergent-divergent (de La
 
 ## Parts
 
-Labeled views name the major parts. The full list, with positions in inches and millimeters, is in [docs/PARTS.md](docs/PARTS.md).
+The current parts are split into separate files in [Parts/](Parts/), and all of them are in [current_engine_parts.zip](Hardware/assembly/current_engine_parts.zip) ([index](Hardware/assembly/current_engine_parts_index.md)). Labeled views name the major parts. The full list, with positions in inches and millimeters, is in [docs/PARTS.md](docs/PARTS.md).
 
 ![Side profile with the outer casing removed, parts labeled](docs/images/engine/labeled_side_nocasing.png)
 
