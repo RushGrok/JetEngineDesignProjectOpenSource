@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Five-Stage Variable-Vane Turbojet Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap">
 <style>
   :root { --bg:#f3f5f8; --panel:#ffffff; --line:#cbd5e1; --text:#172033; --muted:#475569; --accent:#0969b2; }
   * { box-sizing: border-box; }
@@ -425,11 +428,83 @@
   @media (max-width:1200px) {
     .header-main-readouts { flex-wrap:wrap; justify-content:center; gap:8px; }
   }
+
+  /* Beethoven 8 title and narrated instructions */
+  .brand { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+  #sim-title {
+    margin:0; max-width:100%; color:#000;
+    font-family:"Archivo Black",Impact,"Arial Black","Arial Bold",sans-serif;
+    font-size:40px; font-weight:400; line-height:1.05; letter-spacing:-.01em;
+    white-space:nowrap; text-shadow:none;
+  }
+  .brand-actions { display:flex; align-items:center; flex-wrap:wrap; gap:5px 9px; }
+  .brand-subtitle { color:var(--muted); font-size:12px; font-weight:600; letter-spacing:.01em; }
+  #instructions {
+    border:1px solid #111; background:#111; color:#fff; border-radius:999px;
+    padding:5px 13px; font:700 12px/1.3 "Segoe UI",system-ui,sans-serif; cursor:pointer;
+    white-space:nowrap; min-width:122px; min-height:28px;
+  }
+  #instructions:hover { background:#333; }
+  #instructions[aria-pressed="true"] { background:#e6e0d2; color:#000; }
+  .instructions-sr {
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+    clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+  .instructions-highlight {
+    outline:3px solid #f59e0b !important; outline-offset:-3px;
+    animation:instructions-pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes instructions-pulse {
+    0%,100% { outline-color:#f59e0b; box-shadow:0 0 0 3px rgba(255,237,170,.95),0 0 12px 4px rgba(245,158,11,.65); }
+    50% { outline-color:#fde047; box-shadow:0 0 0 5px rgba(245,158,11,.9),0 0 24px 9px rgba(245,158,11,.85); }
+  }
+  .engine-canvas.instructions-highlight { position:relative; z-index:4; }
+  @media (min-width:1201px) {
+    header.sticky { grid-template-columns:minmax(280px,.5fr) auto minmax(220px,.6fr); }
+  }
+  @media (min-width:1101px) and (max-width:1399px) {
+    .brand-subtitle { display:none; }
+  }
+  @media (min-width:1400px) { #sim-title { font-size:44px; } }
+  @media (min-width:1800px) { #sim-title { font-size:46px; } }
+  @media (min-width:901px) and (max-width:1200px) {
+    header.sticky { grid-template-columns:auto minmax(0,1fr); gap:3px 16px; padding:5px 12px; }
+    .brand { grid-column:1; grid-row:1; flex-direction:row; align-items:center; gap:12px; }
+    .thrustbox { grid-column:1 / -1; grid-row:2; display:flex; align-items:center; justify-content:center; gap:12px; }
+    .header-primary { display:flex; align-items:center; gap:12px; }
+    #header-fuel { margin-bottom:0; }
+    .flight-readout { margin-top:0; }
+    .audio { grid-column:2; grid-row:1; justify-self:end; justify-content:flex-end; }
+    #sim-title { font-size:38px; }
+    .brand-subtitle { display:none; }
+  }
+  @media (max-width:900px) {
+    .brand { flex-direction:row; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:5px; }
+    #sim-title { font-size:clamp(23px,7.7vw,38px); }
+    .brand-subtitle { display:none; }
+    #instructions { min-width:100px; padding:5px 8px; }
+  }
+  @media (max-width:430px) {
+    #sim-title { font-size:29px; }
+    #instructions { min-width:94px; padding:5px 5px; font-size:10.5px; }
+  }
+  @media (max-width:350px) {
+    #sim-title { font-size:26px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .instructions-highlight { animation:none; box-shadow:0 0 0 3px rgba(245,158,11,.8); }
+  }
 </style>
 </head>
 <body>
 <header class="sticky">
-  <div class="brand">Five-stage variable-vane turbojet</div>
+  <div class="brand">
+    <h1 id="sim-title">Beethoven 8</h1>
+    <div class="brand-actions">
+      <button id="instructions" type="button" aria-pressed="false" aria-controls="instructions-player">Instructions</button>
+      <span class="brand-subtitle">Five-stage variable-vane turbojet</span>
+    </div>
+  </div>
   <div class="thrustbox">
     <div class="header-primary">
     <div id="header-fuel"><span>Fuel</span> <b id="header-fuel-value">0.000 kg/s</b></div>
@@ -607,6 +682,8 @@
   </div>
 </main>
 <audio id="player" preload="auto"></audio>
+<audio id="instructions-player" preload="none" aria-label="Simulator instructions"></audio>
+<div id="instructions-caption" class="instructions-sr" aria-live="polite"></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const vanes = [0, 0, 0, 0, 0];
@@ -2420,13 +2497,17 @@ player.addEventListener("play", syncMusic);
 player.addEventListener("pause", syncMusic);
 function tryPlay() { player.play().then(syncMusic).catch(syncMusic); }
 tryPlay();
-function unlock() {
-  if (player.paused) tryPlay();
+function unlock(e) {
+  // The Instructions button controls the music itself.
+  const instructions = e && e.target instanceof Element && e.target.closest("#instructions");
+  const narrating = window.simInstructionsActive && window.simInstructionsActive();
+  if (!instructions && !narrating && player.paused) tryPlay();
   window.removeEventListener("pointerdown", unlock);
   window.removeEventListener("keydown", unlock);
 }
 window.addEventListener("pointerdown", unlock);
 window.addEventListener("keydown", unlock);
 </script>
+<script src="instructions.js?v=1"></script>
 </body>
 </html>
