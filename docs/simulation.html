@@ -98,7 +98,7 @@
   .diagram-scroll { overflow-x:auto; }
   #engine-stage { position:relative; min-width:850px; background:#fff; }
   .engine-canvas { position:relative; }
-  #flow-beads { position:absolute; inset:0; width:100%; height:100%; background:transparent; border-radius:0; }
+  #flow-beads { position:absolute; inset:0; width:100%; height:100%; background:transparent; border-radius:0; z-index:3; }
   #station-arrows { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:1; }
   .chip-row, #stagechips { position:relative; height:66px; margin-top:0; }
   .chip-row.top { margin-bottom:16px; }
@@ -242,12 +242,122 @@
   .header-main-readouts { display:flex; justify-content:center; align-items:stretch; gap:22px; }
   .header-main-readout { text-align:center; white-space:nowrap; }
   #header-speed { border-left:1px solid var(--line); padding-left:22px; }
+
+  .bleed-valve {
+    position:absolute; left:46.5%; top:10%; transform:translate(-100%,-50%);
+    z-index:8; display:flex; align-items:center; gap:5px; padding:3px 7px 3px 5px;
+    border:2px solid #475569; border-radius:8px; background:#e6e0d2; color:#172033;
+    font:700 12px/1.1 "Segoe UI",system-ui,sans-serif; cursor:pointer; white-space:nowrap;
+    box-shadow:0 1px 4px rgba(15,23,42,.25);
+  }
+  .bleed-valve .valve-icon { width:20px; height:20px; flex:none; }
+  .bleed-valve small { display:block; font-size:11px; font-weight:700; text-align:left; }
+  .bleed-valve .valve-handle { transform-origin:12px 12px; transform:rotate(0deg); }
+  .bleed-valve.open { background:#0f766e; border-color:#064e3b; color:#fff; }
+  .bleed-valve.open .valve-handle { transform:rotate(90deg); }
+
+  @media (min-width:1201px) {
+    header.sticky { padding:5px 12px; grid-template-columns:minmax(150px,.7fr) auto minmax(300px,1fr); }
+    .brand { font-size:13px; }
+    .thrustbox { display:flex; align-items:center; justify-content:center; gap:10px; }
+    .thrustbox strong { line-height:1; }
+    .flight-readout { margin-top:0; padding:2px 6px; }
+    #flight-trace { width:105px; height:34px; }
+    main { max-width:none; padding:6px 10px 8px; }
+    .layout { grid-template-columns:minmax(450px,32%) minmax(0,1fr); gap:8px; align-items:start; }
+    .card { padding:7px; border-radius:10px; }
+    .layout > section:first-child { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; align-items:stretch; }
+    .layout > section:first-child > h2 { grid-column:1 / -1; margin:2px 0 0; font-size:11px; }
+    .control-panel { padding:6px 8px; margin-bottom:0; border-radius:8px; border-width:1.5px; min-width:0; }
+    .control-panel h2 { font-size:13px; }
+    .control-heading { gap:4px; }
+    .control-heading strong { font-size:21px; }
+    .nozzle-panel .control-heading strong { font-size:16px; }
+    .control-help { margin:2px 0 3px; font-size:10.5px; line-height:1.2; color:#1f2937; }
+    .startup-panel .control-help, .nozzle-panel .control-help, .flight-panel .control-help,
+    .bleed-panel > .control-help:first-of-type { display:none; }
+    #bleed-dest-help { margin:3px 0 0; }
+    .control-panel input[type=range] { height:17px; margin:1px 0; }
+    .ticks { font-size:10px; }
+    .ab-slider-label { margin-top:4px; font-size:11px; align-items:center; }
+    #ignition, #startup { padding:5px 8px; font-size:12px; }
+    .startup-step { margin:3px 0 0; font-size:10.5px; min-height:0; color:#044a37; }
+    #nozzle-auto { margin-top:3px; padding:3px 6px; font-size:11px; }
+    .flight-buttons { gap:4px; }
+    .flight-buttons button { padding:4px; font-size:11px; }
+    .bleed-dest { gap:4px; margin-top:3px; }
+    .bleed-dest button { padding:4px 2px; font-size:10.5px; }
+    .bleed-row input[type=number] { width:49px; padding:2px 4px; }
+    .bleed-row input[type=range] { min-width:0; }
+    .layout > section:first-child .pill { margin:0; padding:3px 8px; gap:4px; min-width:0; font-size:11px; }
+    .flight-panel { display:grid; grid-template-columns:1fr 1fr; gap:3px 4px; align-content:start; }
+    .flight-panel > :not(.pill) { grid-column:1 / -1; }
+    .flight-panel .pill { flex-wrap:wrap; justify-content:center; border-radius:7px; padding:2px 4px; gap:0 3px; }
+    .flight-panel .pill span { width:100%; font-size:10px; text-align:center; }
+    .flight-panel .pill input { margin:0; width:48px; }
+    .pill span { font-size:11px; }
+    .pill input { width:48px; min-width:0; font-size:12px; }
+    .pill em { font-size:10px; min-width:0; }
+    .readout-key { margin-bottom:4px; font-size:11px; }
+    .chip-row, #stagechips { height:47px; }
+    .chip-row.top { margin-bottom:4px; }
+    .chip-row.bottom, #stagechips { margin-top:4px; }
+    .chip { padding:1px; line-height:1.05; }
+    .chip b, .chip .t, .chip .p, .chip .v { font-size:10px; line-height:11px; }
+    .chip .v { margin:0 2px; }
+    .engine-canvas { max-width:calc((100vh - 345px) * 1400 / 420); min-width:0; margin:0 auto; width:100%; }
+    .legend { margin-top:4px; }
+    .bar { height:7px; }
+    .status { margin:4px 0 0; font-size:12px; }
+    .dials { margin-top:6px; gap:5px; }
+    .dial { display:grid; grid-template-columns:42px 1fr; grid-template-rows:auto auto auto; align-items:center; column-gap:5px; padding:3px 6px; border-radius:8px; }
+    .dial .name { grid-column:2; grid-row:1; text-align:left; font-size:11px; }
+    .dial canvas { grid-column:1; grid-row:1 / span 2; width:42px; height:42px; }
+    .dial .val { grid-column:2; grid-row:2; text-align:left; font-size:12px; }
+    .dial input { grid-column:1 / -1; grid-row:3; width:100%; height:15px; margin:1px 0 0; }
+    .metrics { grid-template-columns:repeat(11,minmax(0,1fr)); gap:4px; margin-top:5px; }
+    .metric { padding:3px 4px; border-radius:6px; }
+    .metric span { display:block; font-size:10px; white-space:nowrap; }
+    .metric b { font-size:12px; white-space:nowrap; }
+  }
+  @media (min-width:1201px) and (max-width:1500px) {
+    .metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .header-main-readouts { gap:10px; }
+    #header-speed { padding-left:10px; }
+    #flight-trace { display:none; }
+  }
+  #header-fuel { text-align:center; font-size:13px; line-height:16px; margin-bottom:2px; white-space:nowrap; }
+  #header-fuel span { color:var(--muted); }
+  #header-fuel b { font-variant-numeric:tabular-nums; margin-left:4px; }
+  .status[hidden] { display:none; }
+  .metrics { grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .bleed-valve, .bleed-valve.open {
+    left:47.2%; top:9%; padding:5px 9px; gap:7px; border:2px solid #111827;
+    border-radius:999px; font-size:15px; background:#fbbf24; color:#111827;
+    box-shadow:0 2px 6px rgba(15,23,42,.4);
+  }
+  .bleed-valve.open { background:#047857; color:#fff; }
+  .bleed-valve b { font-size:16px; letter-spacing:.04em; }
+  .valve-track { position:relative; display:inline-block; width:34px; height:18px; border-radius:12px; background:#fff; border:1px solid #111827; flex:none; }
+  .valve-track i { position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#111827; }
+  .bleed-valve.open .valve-track i { left:18px; background:#047857; }
+  @media (min-width:1201px) {
+    .metrics, .layout .metrics { grid-template-columns:repeat(7,minmax(0,1fr)); }
+    .metric b { font-size:14px; }
+    #bleed-dest-help { margin:0; }
+  }
+  @media (max-width:900px) {
+    .layout { grid-template-columns:minmax(0,1fr); }
+    .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
 </style>
 </head>
 <body>
 <header class="sticky">
-  <div class="brand">Five-stage variable-vane turbojet<small>C++ station model · Denver defaults</small></div>
+  <div class="brand">Five-stage variable-vane turbojet</div>
   <div class="thrustbox">
+    <div class="header-primary">
+    <div id="header-fuel"><span>Fuel</span> <b id="header-fuel-value">0.000 kg/s</b></div>
     <div class="header-main-readouts">
       <div class="header-main-readout">
         <div class="label">Net thrust</div>
@@ -259,6 +369,7 @@
         <strong id="header-speed-ms">0.0</strong><span>m/s</span>
         <div id="header-speed-sub" style="color:var(--muted)"><span id="header-speed-mph">0</span> mph · Mach <span id="header-speed-mach">0.00</span></div>
       </div>
+    </div>
     </div>
     <div class="flight-readout" id="flight-readout" aria-live="off">
       <div>
@@ -284,13 +395,11 @@
     <section class="card">
       <div class="control-panel throttle-panel">
         <div class="control-heading"><h2><label for="throttle">Main Throttle</label></h2><strong id="throttle-val">0%</strong></div>
-        <p class="control-help">Slide right to increase engine power</p>
         <input id="throttle" type="range" min="0" max="100" step="1" value="0" aria-label="Main throttle">
         <div class="ticks"><span>Off</span><span>25%</span><span>50%</span><span>75%</span><span>Full</span></div>
       </div>
       <div class="control-panel afterburner-panel">
         <div class="control-heading"><h2>Afterburner</h2><span class="ab-state" id="ab-state">OFF</span></div>
-        <p class="control-help">Ignite, then raise the afterburner throttle</p>
         <button id="ignition" class="toggle" type="button" aria-pressed="false">Ignite Afterburner</button>
         <div class="ab-slider-label"><label for="ab">Afterburner throttle</label><strong id="ab-val">0%</strong></div>
         <input id="ab" type="range" min="0" max="100" step="1" value="0" aria-label="Afterburner throttle">
@@ -298,32 +407,27 @@
       </div>
       <div class="control-panel startup-panel">
         <div class="control-heading"><h2>Startup</h2><span class="ab-state" id="startup-state">READY</span></div>
-        <p class="control-help">Starts at zero throttle, then shows fuel ignition, stator motion, spool-up, and afterburner to max thrust</p>
         <button id="startup" type="button">Start Engine</button>
-        <p class="startup-step" id="startup-step">Idle. Press Start Engine to run the sequence on the panel.</p>
+        <p class="startup-step" id="startup-step">Idle</p>
       </div>
       <div class="control-panel nozzle-panel">
         <div class="control-heading"><h2><label for="nozzle">Nozzle throat area</label></h2><strong id="nozzle-val">13685 mm²</strong></div>
-        <p class="control-help">Automatic dry and afterburner areas stay in charge until this slider is moved. Manual mode overrides the solver area.</p>
-        <div class="ab-slider-label"><span>Throat area</span><span class="nozzle-mode" id="nozzle-mode">AUTO</span></div>
+        <div class="ab-slider-label"><span></span><span class="nozzle-mode" id="nozzle-mode">AUTO</span></div>
         <input id="nozzle" type="range" min="8000" max="22000" step="1" value="13685" aria-label="Nozzle throat area in square millimeters">
         <div class="ticks"><span>8000</span><span>13685 dry</span><span>19113 AB</span><span>22000</span></div>
         <button id="nozzle-auto" type="button">Use automatic nozzle</button>
       </div>
       <div class="control-panel flight-panel">
         <div class="control-heading"><h2>Flight mode</h2><span class="flight-state" id="flight-state">OFF</span></div>
-        <p class="control-help">The engine pushes a simple aircraft: each step changes speed by (net thrust − drag) ÷ mass × time.</p>
         <div class="flight-buttons">
           <button id="flight-toggle" type="button" aria-pressed="false">Turn On Flight Mode</button>
           <button id="flight-reset" type="button">Reset speed to 0</button>
         </div>
         <label class="pill"><span>Aircraft mass</span><input id="aircraft_mass_kg" inputmode="decimal" value="150"><em>kg</em></label>
         <label class="pill"><span>Drag area CdA</span><input id="drag_cda_m2" inputmode="decimal" value="0.020"><em>m²</em></label>
-        <p class="control-help">Drag = ½·ρ·V²·CdA·rise(M). Transonic drag rise multiplies CdA: 1.0 below Mach 0.8, ramping to 2.5 at Mach 1.05, then easing to 2.0 by Mach 1.5 and staying there.</p>
       </div>
       <div class="control-panel bleed-panel">
-        <div class="control-heading"><h2><label for="bleed">Compressor bleed (after stage 2)</label></h2><strong id="bleed-val">0%</strong></div>
-        <p class="control-help">Bleeds a share of the core flow right after the stage-2 stator. Stages 1–2 pass the full flow; stages 3–5, the combustor, and the turbine see the rest.</p>
+        <div class="control-heading"><h2><label for="bleed">Bleed · stage 2</label></h2><strong id="bleed-val">0%</strong></div>
         <div class="bleed-row">
           <input id="bleed" type="range" min="0" max="20" step="0.5" value="0" aria-label="Compressor bleed fraction after stage 2, percent">
           <input id="bleed-num" type="number" min="0" max="20" step="0.5" value="0" aria-label="Compressor bleed percent">
@@ -334,7 +438,6 @@
           <button id="bleed-return" type="button" aria-pressed="true">Return ahead of afterburner</button>
           <button id="bleed-overboard" type="button" aria-pressed="false">Overboard dump</button>
         </div>
-        <p class="control-help" id="bleed-dest-help">Return: bled air, at stage-2 exit temperature and pressure, mixes back in after the rear diffuser, ahead of the afterburner.</p>
       </div>
       <h2>Inputs</h2>
       <label class="pill"><span>Ambient temperature</span><input id="ambient_temperature_k" inputmode="decimal" value="277.7"><em>K</em></label>
@@ -347,13 +450,16 @@
     </section>
     <section>
       <div class="card diagram-wrap">
-        <div class="readout-key"><span>Engine cutaway — airflow moves left to right</span><span>Station values: total temperature · total pressure · airspeed</span></div>
+        
         <div class="diagram-scroll">
           <div id="engine-stage">
             <div id="stagechips-top" class="chip-row top"></div>
             <div class="engine-canvas">
               <canvas id="engine" width="1400" height="420" aria-label="Longitudinal cutaway of the turbojet engine"></canvas>
               <canvas id="flow-beads" width="1400" height="420" aria-label="Airflow beads colored by local airspeed"></canvas>
+              <button id="bleed-valve" class="bleed-valve" type="button" role="switch" aria-checked="false" aria-label="Stage-2 bleed valve: closed">
+                <b>BLEED</b><span class="valve-track" aria-hidden="true"><i></i></span><span id="bleed-valve-state">CLOSED</span>
+              </button>
             </div>
             <div id="stagechips" class="chip-row bottom"></div>
             <svg id="station-arrows" aria-hidden="true"></svg>
@@ -361,22 +467,11 @@
             <div id="ignition-flash" hidden></div>
           </div>
         </div>
-        <div class="legend"><span>Airflow color · Mach 0</span><div style="flex:1"><div class="bar" style="width:100%"></div><div style="display:flex;justify-content:space-between;margin-top:2px"><span></span><span>Mach 1</span><span>Mach 2</span></div></div></div>
+        <div class="legend"><span>Mach 0</span><div style="flex:1"><div class="bar" style="width:100%"></div><div style="display:flex;justify-content:space-between;margin-top:2px"><span></span><span>Mach 1</span><span>Mach 2</span></div></div></div>
         <p class="status" id="status">Throttle at 0%.</p>
       </div>
       <div class="dials" id="dials"></div>
       <div class="metrics" id="metrics"></div>
-      <div class="card" style="margin-top:12px">
-        <h2>Stations</h2>
-        <table>
-          <thead><tr><th>Station</th><th>Tt °C</th><th>Ts °C</th><th>Pt kPa</th><th>Ps kPa</th><th>Mach</th><th>Airspeed m/s</th></tr></thead>
-          <tbody id="stations"></tbody>
-        </table>
-      </div>
-      <div class="card notes" style="margin-top:12px">
-        <h2>Geometry and model</h2>
-        <ul id="notes"></ul>
-      </div>
     </section>
   </div>
 </main>
@@ -602,6 +697,7 @@ function draw(data) {
   }
   const stations = {};
   (data && data.stations || []).forEach(st => stations[st.id] = st);
+  drawNozzleLabels(g,data);
   rebuildFlowTimeline(data);
   renderChips(data, stations, W);
   drawBeads();
@@ -679,22 +775,212 @@ function flowPosition(phase) {
   const a=flowTimeline[lo],b=flowTimeline[hi];
   return lerp(a.z,b.z,(target-a.t)/Math.max(1e-9,b.t-a.t));
 }
+
+// Visual bleed paths: out through the casing after stage 2, then back in behind the turbine.
+const BLEED_TAP_Z = 125;
+const BLEED_RETURN_Z = 490;
+let lastBleedPercent = 10;
+
+function bleedVisualActive(data=last) {
+  return !!(data && data.bleed_fraction > 0 && data.bleed_mass_flow_kg_s > 0);
+}
+function radialY(radius, side) { return CUT_MID + side * radius * CUT_RADIAL; }
+
+function bleedPath(side, overboard) {
+  const x = z => xOf(z, 1400);
+  const outside = CUT_MID + side * 190;
+  const casingTap = profile(outerProfile, BLEED_TAP_Z);
+  const start = [x(BLEED_TAP_Z), radialY(70, side)];
+  const port = [x(BLEED_TAP_Z), radialY(casingTap, side)];
+  if (overboard) {
+    return [start, port, [x(137), outside - side * 12], [x(175), outside], [x(255), outside]];
+  }
+  return [
+    start, port,
+    [x(143), outside],
+    [x(470), outside],
+    [x(BLEED_RETURN_Z), radialY(profile(outerProfile, BLEED_RETURN_Z), side)],
+    [x(BLEED_RETURN_Z), radialY(65, side)]
+  ];
+}
+function bleedPoint(path, t) {
+  const lengths = [];
+  let total = 0;
+  for (let i=1;i<path.length;i++) {
+    const d=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+    lengths.push(d); total += d;
+  }
+  let target=Math.max(0,Math.min(1,t))*total;
+  for(let i=0;i<lengths.length;i++) {
+    if(target<=lengths[i] || i===lengths.length-1) {
+      const f=lengths[i] ? target/lengths[i] : 0;
+      return [lerp(path[i][0],path[i+1][0],f),lerp(path[i][1],path[i+1][1],f)];
+    }
+    target-=lengths[i];
+  }
+  return path[path.length-1];
+}
+function bleedFlow() {
+  const s=(last && last.stations || []).find(st=>st.id==="c2_stator");
+  return s ? {mach:s.mach,velocity:s.velocity_m_s,temperature:s.tt_c,pressure:s.pt_kpa} : localFlow(119.8);
+}
+function drawBleedDucts(g) {
+  g.save();
+  g.globalAlpha=1;
+  const active=hasFlow() && bleedVisualActive();
+  const overboard=!!(last && last.bleed_destination==="overboard");
+  [-1,1].forEach(side=>{
+    const path=bleedPath(side,overboard);
+    if(active) {
+      const trace=()=>{g.beginPath();path.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));};
+      g.lineJoin="round"; g.lineCap=overboard?"butt":"round";
+      trace(); g.strokeStyle="#163b4d"; g.lineWidth=25; g.stroke();
+      trace(); g.strokeStyle="#b8c6cc"; g.lineWidth=20; g.stroke();
+      trace(); g.strokeStyle="#e7f6f8"; g.lineWidth=15; g.stroke();
+
+      const ports=[BLEED_TAP_Z];
+      if(!overboard) ports.push(BLEED_RETURN_Z);
+      ports.forEach(z=>{
+        const px=xOf(z,1400), py=radialY(profile(outerProfile,z),side);
+        g.fillStyle="#e7f6f8";
+        g.fillRect(px-9,py-9,18,18);
+        g.fillStyle="#d97706"; g.strokeStyle="#422006"; g.lineWidth=1.5;
+        [-15,9].forEach(dx=>{g.fillRect(px+dx,py-11,6,22);g.strokeRect(px+dx,py-11,6,22);});
+      });
+
+      // Direction arrows along the outside tube.
+      const arrows=overboard ? [245] : [250,390];
+      arrows.forEach(z=>{
+        const px=xOf(z,1400), py=CUT_MID+side*190;
+        g.beginPath();g.moveTo(px-5,py-6);g.lineTo(px+4,py);g.lineTo(px-5,py+6);
+        g.strokeStyle="#163b4d";g.lineWidth=2.5;g.stroke();
+      });
+      if(overboard) {
+        const px=xOf(255,1400),py=CUT_MID+side*190;
+        g.beginPath();g.moveTo(px,py-16);g.lineTo(px+18,py);g.lineTo(px,py+16);g.closePath();
+        g.fillStyle="#d97706";g.fill();
+      }
+    } else if(side===-1) {
+      const px=xOf(BLEED_TAP_Z,1400),py=radialY(profile(outerProfile,BLEED_TAP_Z),side);
+      g.fillStyle="#d97706";g.strokeStyle="#422006";g.lineWidth=1.5;
+      g.fillRect(px-15,py-9,30,18);g.strokeRect(px-15,py-9,30,18);
+      g.fillStyle="#422006";g.fillRect(px-9,py-3,18,6);
+    }
+  });
+
+  if(active) {
+    const pct=fmt(last.bleed_fraction*100,1).replace(/\.0$/,"");
+    const label=overboard ? "BLEED "+pct+"% → OVERBOARD" : "BLEED "+pct+"% → RETURN BEHIND TURBINE";
+    cutawayLabel(g,label,xOf(885,1400),CUT_MID+174,"right");
+  }
+  g.restore();
+}
+function cutawayLabel(g,text,x,y,align="center") {
+  g.save();
+  g.globalAlpha=1;
+  g.font="700 16px sans-serif";
+  g.textAlign="left";g.textBaseline="middle";
+  const w=g.measureText(text).width+14, h=23;
+  let left=align==="right"?x-w:align==="center"?x-w/2:x;
+  left=Math.max(2,Math.min(1398-w,left));
+  g.fillStyle="rgba(255,255,255,.94)";
+  g.strokeStyle="#475569";g.lineWidth=1;
+  g.beginPath();g.rect(left,y-h/2,w,h);g.fill();g.stroke();
+  g.fillStyle="#172033";
+  g.fillText(text,left+7,y);
+  g.restore();
+}
+function drawNozzleLabels(g,data) {
+  if(!data) return;
+  const nozzle=(data.stations||[]).find(s=>s.id==="nozzle");
+  const ambient=num("ambient_pressure_pa")/1000;
+  const valid=data.ok!==false && data.running && nozzle && ambient>0;
+  const area=data.nozzle_area_mm2;
+  const ratio=Number.isFinite(area)&&area>0?area/13685:null;
+  const right=xOf(885,1400);
+  // Existing nozzle model is convergent: area ratio is current A8 divided by dry automatic A8.
+  cutawayLabel(g,"A8 / dry A8: "+fmt(ratio,2),right,CUT_MID-190,"right");
+  cutawayLabel(g,"NPR: "+(valid?fmt(nozzle.pt_kpa/ambient,2):"—"),right,CUT_MID-165,"right");
+}
+
+function syncBleedValve() {
+  const valve=$("bleed-valve");
+  if(!valve) return;
+  const v=Math.max(0,Math.min(20,num("bleed")));
+  if(v>0) lastBleedPercent=v;
+  const open=v>0;
+  valve.setAttribute("aria-checked",String(open));
+  valve.classList.toggle("open",open);
+  const text=open?"OPEN "+fmt(v,Number.isInteger(v)?0:1)+"%":"CLOSED";
+  $("bleed-valve-state").textContent=text;
+  valve.title="Stage-2 bleed valve: "+text+". Click to "+(open?"close":"open")+".";
+  valve.setAttribute("aria-label",valve.title);
+}
+
+// Dedicated bleed stream, evenly distributed along both outside pipes.
+// Its count increases with the commanded bleed fraction.
+function drawBleedStream(g) {
+  if(!bleedVisualActive()) return;
+  const f=bleedFlow();
+  const b=last.bleed_fraction;
+  const overboard=last.bleed_destination==="overboard";
+  const perSide=Math.max(2,Math.round((overboard?40:60)*b));
+  [-1,1].forEach((side,si)=>{
+    const path=bleedPath(side,overboard);
+    for(let i=0;i<perSide;i++) {
+      const t=(flowPhase*2.2+(i+(si?.45:0))/perSide)%1;
+      let [x,y]=bleedPoint(path,t);
+      const offset=((i%3)-1)*1.8;
+      if(Math.abs(y-CUT_MID)>180) y+=offset;
+      const alpha=overboard?Math.min(1,(1-t)/.2):1;
+      g.globalAlpha=Math.max(0,alpha);
+      g.beginPath();g.arc(x,y,6.4,0,Math.PI*2);
+      g.fillStyle=machColor(f.mach);g.fill();
+      g.lineWidth=2;g.strokeStyle="#ffffff";g.stroke();
+      g.beginPath();g.arc(x,y,6.4,0,Math.PI*2);
+      g.lineWidth=1;g.strokeStyle="rgba(23,32,51,.9)";g.stroke();
+      visibleBeads.push({x,y,...f,bleed:true});
+    }
+  });
+  g.globalAlpha=1;
+}
+
 function drawBeads() {
   const c=$("flow-beads"), g=c.getContext("2d");
   g.clearRect(0,0,c.width,c.height);
   visibleBeads=[];
+  drawBleedDucts(g);
   if(!hasFlow()) {
     $("bead-tip").hidden=true;
     return;
   }
   const labels=[];
-  beadSeeds.forEach(seed=>{
+  const bleedCount=bleedVisualActive()?Math.max(1,Math.round(beadSeeds.length*last.bleed_fraction)):0;
+  beadSeeds.forEach((seed,index)=>{
     const phase=((flowPhase+seed.offset)%1+1)%1;
     const z=flowPosition(phase);
-    const x=xOf(z,c.width);
-    const y=flowY(z,seed.fraction,seed.side,last);
-    const f=localFlow(z);
-    const alpha=Math.min(1,phase/.025,(1-phase)/.025);
+    let x=xOf(z,c.width);
+    let y=flowY(z,seed.fraction,seed.side,last);
+    let f=localFlow(z);
+    let alpha=Math.min(1,phase/.025,(1-phase)/.025);
+    // Spread diverted beads across both halves and all three flow lanes.
+    const diverted=((index*37)%beadSeeds.length)<bleedCount;
+    if(diverted && z>=BLEED_TAP_Z) {
+      const overboard=last.bleed_destination==="overboard";
+      const end=overboard?380:BLEED_RETURN_Z;
+      if(z<=end) {
+        const t=(z-BLEED_TAP_Z)/(end-BLEED_TAP_Z);
+        [x,y]=bleedPoint(bleedPath(seed.side,overboard),t);
+        if(t<.3) {
+          const merge=t/.3;
+          y=lerp(flowY(BLEED_TAP_Z,seed.fraction,seed.side,last),y,merge);
+        }
+        f=bleedFlow();
+        if(overboard) alpha*=Math.min(1,(1-t)/.2);
+      } else if(overboard) {
+        return;
+      }
+    }
     g.globalAlpha=Math.max(0,alpha);
     g.beginPath();
     g.arc(x,y,6.2,0,Math.PI*2);
@@ -711,9 +997,10 @@ function drawBeads() {
     g.fillStyle=machColor(f.mach);
     g.fill();
     visibleBeads.push({x,y,...f});
-    if(seed.labeled && phase>.04 && phase<.96) labels.push({x,y,side:seed.side,f});
+    if(seed.labeled && !diverted && phase>.04 && phase<.96) labels.push({x,y,side:seed.side,f});
   });
   g.globalAlpha=1;
+  drawBleedStream(g);
 
   // A few moving labels give numeric airspeed alongside the colored beads.
   g.font="600 15px sans-serif";
@@ -922,7 +1209,11 @@ function render(data) {
   last = data;
   $("thrust").textContent = fmt(data.thrust_n, 1);
   $("thrust-lbf").textContent = fmt(data.thrust_lbf, 1) + " lbf";
-  $("status").textContent = data.status || "";
+  $("header-fuel-value").textContent = fmt(data.main_fuel_flow_kg_s, 3) + " kg/s";
+  const quietStatus = data.ok === false || (data.warnings && data.warnings.length);
+  $("status").textContent = (data.ok === false ? (data.status || "No solution") : "") +
+    ((data.warnings && data.warnings.length) ? (data.ok === false ? " " : "") + data.warnings.join(" · ") : "");
+  $("status").hidden = !quietStatus;
   const ign = $("ignition");
   if (data.ab_lit) { ign.textContent = "Turn Off Afterburner"; ign.className = "toggle lit"; $("ab-state").textContent="LIT"; }
   else if (ignition) { ign.textContent = "Turn Off Afterburner"; ign.className = "toggle armed"; $("ab-state").textContent="ARMED"; }
@@ -931,10 +1222,6 @@ function render(data) {
   updateAfterburnerSound(!!data.ab_lit);
   syncNozzleReadout(data);
   const metrics = [
-    ["RPM", fmt(data.rpm, 0)],
-    ["Air flow", fmt(data.air_mass_flow_kg_s, 2) + " kg/s"],
-    ["Bleed flow", fmt(data.bleed_mass_flow_kg_s || 0, 3) + " kg/s"],
-    ["Fuel", fmt(data.main_fuel_flow_kg_s, 3) + " kg/s"],
     ["AB fuel", fmt(data.ab_fuel_flow_kg_s, 3) + " kg/s"],
     ["OPR", fmt(data.opr, 2)],
     ["TIT", fmt((data.tit_k || 0) - 273.15, 0) + " °C"],
@@ -944,9 +1231,6 @@ function render(data) {
     ["Nozzle", data.nozzle_choked ? "Choked" : "Unchoked"]
   ];
   $("metrics").innerHTML = metrics.map(([k, v]) => '<div class="metric"><span>' + k + '</span><b>' + v + '</b></div>').join("");
-  $("stations").innerHTML = (data.stations || []).map(s =>
-    "<tr><td>" + s.name + "</td><td>" + fmt(s.tt_c, 1) + "</td><td>" + fmt(s.ts_c, 1) + "</td><td>" + fmt(s.pt_kpa, 1) + "</td><td>" + fmt(s.ps_kpa, 1) + "</td><td>" + fmt(s.mach, 2) + "</td><td>" + fmt(s.velocity_m_s, 1) + "</td></tr>"
-  ).join("");
   draw(data);
 }
 
@@ -1023,7 +1307,7 @@ async function solveOnce() {
 }
 
 async function optimizeStartupVanes(token) {
-  $("startup-step").textContent = "Searching stator angles with the solver.";
+  $("startup-step").textContent = "Adjusting stators";
   let best = vanes.slice();
   let bestData = await solveOnce();
   let bestThrust = (bestData.ok && bestData.running) ? bestData.thrust_n : -1e9;
@@ -1079,14 +1363,14 @@ async function runStartup() {
   setAbThrottle(0);
   setThrottle(0);
   setAllVanes([0, 0, 0, 0, 0]);
-  $("startup-step").textContent = "1. Throttle at 0%. Engine off.";
+  $("startup-step").textContent = "1. Engine off";
   await solveOnce();
   if (token !== startupToken) return;
   await waitMs(700);
 
   setThrottle(8);
   showIgnitionFlash();
-  $("startup-step").textContent = "2. Main throttle injects fuel. Combustor ignition.";
+  $("startup-step").textContent = "2. Ignition";
   await solveOnce();
   if (token !== startupToken) return;
   await waitMs(900);
@@ -1094,7 +1378,7 @@ async function runStartup() {
   for (const pct of [15, 30, 50, 75, 100]) {
     if (token !== startupToken) return;
     setThrottle(pct);
-    $("startup-step").textContent = "3. Energy building at " + pct + "% throttle. Stators turning through the solver search.";
+    $("startup-step").textContent = "3. Throttle " + pct + "%";
     await solveOnce();
     await optimizeStartupVanes(token);
     if (token !== startupToken) return;
@@ -1102,7 +1386,7 @@ async function runStartup() {
   }
 
   ignition = true;
-  $("startup-step").textContent = "4. Afterburner ignition armed.";
+  $("startup-step").textContent = "4. Afterburner armed";
   await solveOnce();
   if (token !== startupToken) return;
   await waitMs(500);
@@ -1110,13 +1394,13 @@ async function runStartup() {
   for (const pct of [25, 50, 75, 100]) {
     if (token !== startupToken) return;
     setAbThrottle(pct);
-    $("startup-step").textContent = "5. Afterburner fuel " + pct + "%. Light-off adds energy toward max thrust.";
+    $("startup-step").textContent = "5. Afterburner " + pct + "%";
     await solveOnce();
     await waitMs(450);
   }
 
   if (token !== startupToken) return;
-  $("startup-step").textContent = "6. Sequence complete at max thrust.";
+  $("startup-step").textContent = "6. Max thrust";
   $("startup-state").textContent = "MAX THRUST";
   $("startup").disabled = false;
   startupRunning = false;
@@ -1159,6 +1443,7 @@ function setBleed(v, fromNum) {
   $("bleed").value = String(v);
   if (!fromNum || document.activeElement !== $("bleed-num")) $("bleed-num").value = String(v);
   $("bleed-val").textContent = (Math.round(v * 10) / 10) + "%";
+  syncBleedValve();
   schedule();
 }
 $("bleed").addEventListener("input", () => { cancelStartup(); setBleed($("bleed").value, false); });
@@ -1168,13 +1453,15 @@ function setBleedDest(overboard) {
   bleedOverboard = overboard;
   $("bleed-return").setAttribute("aria-pressed", String(!overboard));
   $("bleed-overboard").setAttribute("aria-pressed", String(overboard));
-  $("bleed-dest-help").textContent = overboard
-    ? "Overboard dump: bled air leaves the engine. Its ram drag is counted, because ram drag uses the full inlet flow, and it adds no thrust."
-    : "Return: bled air, at stage-2 exit temperature and pressure, mixes back in after the rear diffuser, ahead of the afterburner.";
   schedule();
 }
 $("bleed-return").addEventListener("click", () => { cancelStartup(); setBleedDest(false); });
 $("bleed-overboard").addEventListener("click", () => { cancelStartup(); setBleedDest(true); });
+$("bleed-valve").addEventListener("click", () => {
+  cancelStartup();
+  setBleed(num("bleed") > 0 ? 0 : lastBleedPercent, false);
+});
+syncBleedValve();
 $("ignition").addEventListener("click", () => { cancelStartup(); ignition = !ignition; schedule(); });
 $("startup").addEventListener("click", () => {
   if (!startupRunning && !flightMode) setFlightMode(true);
@@ -1473,15 +1760,6 @@ $("flight_speed_m_s").addEventListener("input", () => {
 
 buildDials();
 solverReady = initSolver();
-solverReady.then(() => specRequest()).then(spec => {
-  $("notes").innerHTML = (spec.geometry_notes || []).map(n => "<li>" + n + "</li>").join("")
-    + "<li>Model defaults used so the shaft can balance: incidence half-efficiency 60°, main fuel 0.020 kg/s at idle to 0.038 kg/s at full throttle, afterburner fuel 0.025 kg/s at 100% AB throttle. The earlier 0.013 / 0.065 kg/s fuel schedule and 12° incidence half-width do not produce a physical steady state on this geometry.</li>"
-    + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
-    + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>"
-    + "<li>100% throttle with the afterburner lit at Mach 1.5 (501 m/s) finds a steady shaft balance, with the nozzle choked at exit Mach 1.00.</li>"
-    + "<li>Compressor bleed (after stage 2): a fraction b (0–20%) of the inlet flow is taken right after the stage-2 stator. Stages 1–2 compress the full flow; stages 3–5, the combustor, and the turbine pass (1 − b), and compressor work and the shaft balance use those flows. Return ahead of the afterburner mixes the bled air, at its stage-2 exit total temperature and pressure, back in after the rear diffuser: mass and enthalpy are conserved, and the mixed total pressure is the mass-flow-weighted average with no extra mixing loss. Overboard dump sends the bled air out of the engine; ram drag still counts the full inlet flow, and the dumped air adds no thrust. At 0% bleed the results are unchanged.</li>"
-    + "<li>The nozzle slider can override throat area from 8000 to 22000 mm². Automatic mode still uses 13,685 mm² dry and opens toward 19,113 mm² as afterburner fuel rises.</li>";
-}).catch(() => {});
 run();
 
 pickAudio();
