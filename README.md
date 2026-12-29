@@ -126,7 +126,7 @@ The placement was compared with the radial spray bars in NACA RM E55L12. Scaling
 
 ### Preliminary fuel proposal
 
-The [preliminary fuel proposal](Hardware/today/fuel_system_proposal_page6.png) compared three fuel configurations inspired by the PW4062. It recommended building the electric-pump, single-ring configuration first as a bench prototype because it needed minimal custom machining and avoided rear power take-off fuel-seal risk. A staged dual-manifold configuration was proposed as a later step to improve fuel turndown across the variable stator range. That proposal assumed Jet-A or kerosene. The C++ simulation uses Jet-A defaults.
+The [preliminary fuel proposal](Hardware/today/fuel_system_proposal_page6.png) compared three fuel configurations inspired by the PW4062. It recommended building the electric-pump, single-ring configuration first as a bench prototype because it needed minimal custom machining and avoided rear power take-off fuel-seal risk. A staged dual-manifold configuration was proposed as a later step to improve fuel turndown across the variable stator range. That proposal assumed Jet-A or kerosene. The simulation uses Jet-A defaults.
 
 ## Ignition
 
@@ -203,13 +203,14 @@ The root is a curved dovetail. It follows the cambered root chord, with a waiste
 
 On that blade, the stagger from the engine axis is 12° at the root and 70° at the tip, a twist of 58°. The chord grows from 23.5 mm at the root to 45.0 mm at the tip.
 
-## Simulation
+## THE SIMULATION
 
-The [C++ simulation](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
+[![The live simulator panel](SIMULATION/panel_live.png)](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html)
 
-![C++ simulator panel at 100% throttle with the afterburner lit](SIMULATION/panel_cpp.png)
+*The live simulator panel, before the engine is started. Click it to open the running simulation.*
 
-*The panel at 100% main throttle with the afterburner lit and all five stators at 0°.*
+[THE SIMULATION](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
+
 
 The simulation ships with Denver atmospheric defaults and Jet-A fuel assumptions. It treats the turbine nozzle guides as full-span guides. The display CAD leaves the passage inside the 66 mm guide radius open; modeling that opening as an unguided bypass would stop the turbine from driving the compressor. The results are calculated estimates under the model's assumptions, not measured engine results. In the built-in test cases, the stationary dry and afterburning cases and the vane-angle cases converge. The case at 100% throttle with the afterburner lit at Mach 1.5 does not find a steady-state shaft balance.
 
