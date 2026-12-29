@@ -239,15 +239,27 @@
   #bead-tip { background:#e6e0d2; color:var(--text); }
   .lit { background:#d9bd9e !important; }
   .armed { background:#d6cb9f !important; }
+  .header-main-readouts { display:flex; justify-content:center; align-items:stretch; gap:22px; }
+  .header-main-readout { text-align:center; white-space:nowrap; }
+  #header-speed { border-left:1px solid var(--line); padding-left:22px; }
 </style>
 </head>
 <body>
 <header class="sticky">
   <div class="brand">Five-stage variable-vane turbojet<small>C++ station model · Denver defaults</small></div>
   <div class="thrustbox">
-    <div class="label">Net thrust</div>
-    <strong id="thrust">0.0</strong><span>N</span>
-    <div id="thrust-lbf" style="color:var(--muted)">0.0 lbf</div>
+    <div class="header-main-readouts">
+      <div class="header-main-readout">
+        <div class="label">Net thrust</div>
+        <strong id="thrust">0.0</strong><span>N</span>
+        <div id="thrust-lbf" style="color:var(--muted)">0.0 lbf</div>
+      </div>
+      <div class="header-main-readout" id="header-speed">
+        <div class="label">Flight speed</div>
+        <strong id="header-speed-ms">0.0</strong><span>m/s</span>
+        <div id="header-speed-sub" style="color:var(--muted)"><span id="header-speed-mph">0</span> mph · Mach <span id="header-speed-mach">0.00</span></div>
+      </div>
+    </div>
     <div class="flight-readout" id="flight-readout" aria-live="off">
       <div>
         <div class="fs-main"><span id="flight-ms">0.0</span> m/s · Mach <span id="flight-mach">0.00</span></div>
@@ -1164,7 +1176,10 @@ function setBleedDest(overboard) {
 $("bleed-return").addEventListener("click", () => { cancelStartup(); setBleedDest(false); });
 $("bleed-overboard").addEventListener("click", () => { cancelStartup(); setBleedDest(true); });
 $("ignition").addEventListener("click", () => { cancelStartup(); ignition = !ignition; schedule(); });
-$("startup").addEventListener("click", () => { runStartup().catch(err => { $("status").textContent = String(err); cancelStartup(); }); });
+$("startup").addEventListener("click", () => {
+  if (!startupRunning && !flightMode) setFlightMode(true);
+  runStartup().catch(err => { $("status").textContent = String(err); cancelStartup(); });
+});
 $("nozzle").addEventListener("input", () => {
   cancelStartup();
   nozzleManual = true;
@@ -1380,6 +1395,9 @@ function drawFlightTrace() {
 }
 function updateFlightReadout(v) {
   const { a } = flightAmbient();
+  $("header-speed-ms").textContent = v.toFixed(1);
+  $("header-speed-mph").textContent = (v * 2.236936).toFixed(0);
+  $("header-speed-mach").textContent = (v / a).toFixed(2);
   $("flight-ms").textContent = v.toFixed(1);
   $("flight-kmh").textContent = (v * 3.6).toFixed(0);
   $("flight-mph").textContent = (v * 2.236936).toFixed(0);
