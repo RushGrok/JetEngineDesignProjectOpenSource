@@ -409,6 +409,22 @@
   @media (min-width:901px) { .power-lever-panel { margin-bottom:0; } }
   .power-lever-panel .fuel-mode-bar { margin:0; }
   .power-lever-panel .fuel-mode-bar b { color:#fff; }
+
+  .header-extra { border-left:1px solid var(--line); padding-left:12px; }
+  .header-sub { color:var(--muted); }
+  .header-nozzle { align-self:center; text-align:left; line-height:1.35; font-size:13px; font-variant-numeric:tabular-nums; }
+  #nozzle-type { width:100%; margin-top:4px; padding:3px; font-size:11px; background:#e6e0d2; color:#172033; border:1px solid #94a3b8; border-radius:5px; }
+  #nozzle-cd-state { font-size:10.5px; color:#1c2738; min-height:12px; }
+  #nozzle-type:disabled { opacity:1; }
+  @media (min-width:1201px) {
+    header.sticky { grid-template-columns:minmax(120px,.5fr) auto minmax(220px,.6fr); }
+    .header-main-readouts { gap:9px; }
+    .thrustbox strong { font-size:30px; }
+    #flight-readout { display:none !important; }
+  }
+  @media (max-width:1200px) {
+    .header-main-readouts { flex-wrap:wrap; justify-content:center; gap:8px; }
+  }
 </style>
 </head>
 <body>
@@ -427,6 +443,21 @@
         <div class="label">Flight speed</div>
         <strong id="header-speed-ms">0.0</strong><span>m/s</span>
         <div id="header-speed-sub" style="color:var(--muted)"><span id="header-speed-mph">0</span> mph · Mach <span id="header-speed-mach">0.00</span></div>
+      </div>
+      <div class="header-main-readout header-extra">
+        <div class="label">RPM</div>
+        <strong id="header-rpm">0</strong>
+        <div class="header-sub">engine speed</div>
+      </div>
+      <div class="header-main-readout header-extra">
+        <div class="label">Throttle</div>
+        <strong id="header-throttle">0</strong><span>%</span>
+        <div class="header-sub" id="header-lever">Lever 0%</div>
+      </div>
+      <div class="header-main-readout header-extra header-nozzle">
+        <div class="label" id="header-nozzle-type">Convergent</div>
+        <div>A9/A8 <b id="header-exit-ratio">1.00</b></div>
+        <div>Exit Mach <b id="header-exit-mach">0.00</b></div>
       </div>
     </div>
     </div>
@@ -512,6 +543,11 @@
         <input id="nozzle" type="range" min="8000" max="22000" step="1" value="13685" aria-label="Nozzle throat area in square millimeters">
         <div class="ticks"><span>8000</span><span>13685 dry</span><span>19113 AB</span><span>22000</span></div>
         <button id="nozzle-auto" type="button">Use automatic nozzle</button>
+        <select id="nozzle-type" aria-label="Nozzle type">
+          <option value="convergent">Convergent (current)</option>
+          <option value="cd" selected>de Laval C-D (A9/A8 max 1.72, Mach 2 design)</option>
+        </select>
+        <div id="nozzle-cd-state"></div>
       </div>
       <div class="control-panel flight-panel">
         <div class="control-heading"><h2>Flight mode</h2><span class="flight-state" id="flight-state">OFF</span></div>
@@ -610,7 +646,7 @@ const solverWorkerPending = new Map();
 function startSolverWorker() {
   return new Promise(resolve => {
     let w;
-    try { w = new Worker("sim_worker.js?v=webgl-1"); } catch (err) { resolve(null); return; }
+    try { w = new Worker("sim_worker.js?v=cd-nozzle-1"); } catch (err) { resolve(null); return; }
     let settled = false;
     const fail = () => { if (!settled) { settled = true; try { w.terminate(); } catch (e) {} resolve(null); } };
     const timer = setTimeout(fail, 15000);
@@ -642,13 +678,13 @@ function workerCall(kind, body) {
 async function initSolver() {
   solverWorker = await startSolverWorker();
   if (solverWorker) return "worker";
-  const wasmScripts = ["turbojet_sim.js?v=fuel-schedule-1", "web/turbojet_sim.js?v=fuel-schedule-1"];
+  const wasmScripts = ["turbojet_sim.js?v=cd-nozzle-1", "web/turbojet_sim.js?v=cd-nozzle-1"];
   for (const src of wasmScripts) {
     try {
       await loadScript(src);
       if (typeof createTurbojetSim === "function") {
         wasmModule = await createTurbojetSim({
-        locateFile: (file, prefix) => prefix + file + (file.endsWith(".wasm") ? "?v=fuel-schedule-1" : "")
+        locateFile: (file, prefix) => prefix + file + (file.endsWith(".wasm") ? "?v=cd-nozzle-1" : "")
       });
         return "wasm";
       }
@@ -692,6 +728,11 @@ function num(id) {
   const v = Number($(id).value);
   return Number.isFinite(v) ? v : 0;
 }
+let manualNozzleType="convergent";
+function selectedNozzleType() {
+  // All initial requests occur after the pilot controls are initialized.
+  return pilotMode ? "cd" : manualNozzleType;
+}
 function payload() {
   return {
     throttle_pct: Number($("throttle").value),
@@ -700,6 +741,7 @@ function payload() {
     ab_throttle_pct: Number($("ab").value),
     nozzle_manual: nozzleManual,
     nozzle_area_mm2: nozzleManual ? Number($("nozzle").value) : 0,
+    nozzle_type: selectedNozzleType(),
     bleed_fraction: Math.max(0, Math.min(20, num("bleed"))) / 100,
     bleed_overboard: bleedOverboard,
     fuel_mode: fuelMode,
@@ -753,7 +795,9 @@ const sections = [
   ["Nozzle", "nozzle", 860.0]
 ];
 
-const Z0 = -578.99, Z1 = 885.0;
+const Z0 = -578.99;
+let Z1 = 885.0;
+let visualCD = false;
 const PLOT = { left: 28, right: 28 };
 
 function xOf(z, W) {
@@ -813,7 +857,12 @@ function flowBounds(z, data) {
   if (z >= 825) {
     inner = 0;
     const exitR = data && data.ab_lit ? 78 : 66;
-    outer = lerp(85.5, exitR - 3, (z - 825) / 60);
+    outer = lerp(85.5, exitR - 3, (Math.min(z,885) - 825) / 60);
+    if (z > 885 && data && data.nozzle_type === "cd") {
+      const ratio=data.nozzle_exit_ratio || 1;
+      const t=Math.min(1,(z-885)/75);
+      outer=(exitR-3)*Math.sqrt(1+(ratio-1)*t);
+    }
   }
   return [inner, outer];
 }
@@ -822,7 +871,37 @@ function flowY(z, fraction, side, data) {
   return CUT_MID + side * lerp(inner, outer, fraction) * CUT_RADIAL;
 }
 
+function drawCDNozzle(g,data) {
+  const throat=(data.ab_lit?78:66)-3;
+  const ratio=data.nozzle_exit_ratio||1;
+  const end=throat*Math.sqrt(ratio);
+  const x0=xOf(883,1400),x1=xOf(960,1400);
+  const wall=9;
+  [-1,1].forEach(side=>{
+    g.fillStyle="#64748b";g.strokeStyle="#1e293b";g.lineWidth=1.5;
+    g.beginPath();
+    g.moveTo(x0,radialY(throat+wall,side));
+    g.lineTo(x1,radialY(end+wall*.6,side));
+    g.lineTo(x1,radialY(end,side));
+    g.lineTo(x0,radialY(throat,side));
+    g.closePath();g.fill();g.stroke();
+  });
+  g.fillStyle="rgba(148,163,184,.13)";
+  g.beginPath();
+  g.moveTo(x0,radialY(throat,-1));g.lineTo(x1,radialY(end,-1));
+  g.lineTo(x1,radialY(end,1));g.lineTo(x0,radialY(throat,1));
+  g.closePath();g.fill();
+  g.fillStyle="#334155";
+  g.fillRect(x0-2,radialY(throat+wall+5,-1),5,radialY(throat+wall+5,1)-radialY(throat+wall+5,-1));
+  // Flange is drawn only at the casing; clear the interior so flow remains visible.
+  g.fillStyle="rgba(255,255,255,.75)";
+  g.fillRect(x0-2,radialY(throat,-1),5,radialY(throat,1)-radialY(throat,-1));
+}
 function draw(data) {
+  visualCD=!!(data && data.nozzle_type==="cd");
+  Z1=visualCD?960.0:885.0;
+  FLOW_END=Z1;
+  const sx=(885.0-Z0)/(Z1-Z0);
   const c = $("engine");
   const g = c.getContext("2d");
   const W = c.width, H = c.height;
@@ -830,9 +909,10 @@ function draw(data) {
   g.fillStyle = "#ffffff";
   g.fillRect(0, 0, W, H);
   if (cutaway.complete && cutaway.naturalWidth) {
-    g.drawImage(cutaway, 28 - 59 * cutScale, CUT_MID - 336.5 * cutScale,
-                1800 * cutScale, 640 * cutScale);
+    g.drawImage(cutaway, 28 - 59 * cutScale * sx, CUT_MID - 336.5 * cutScale,
+                1800 * cutScale * sx, 640 * cutScale);
   }
+  if(visualCD) drawCDNozzle(g,data);
   const stations = {};
   (data && data.stations || []).forEach(st => stations[st.id] = st);
   drawNozzleLabels(g,data);
@@ -844,6 +924,11 @@ function draw(data) {
 function localFlow(z, data=last) {
   const stations = {};
   (data && data.stations || []).forEach(st => stations[st.id] = st);
+  if(z>885 && data && data.nozzle_type==="cd" && stations.nozzle && stations.nozzle_exit) {
+    const t=Math.min(1,(z-885)/75),a=stations.nozzle,b=stations.nozzle_exit;
+    return {mach:lerp(a.mach,b.mach,t),velocity:lerp(a.velocity_m_s,b.velocity_m_s,t),
+            temperature:lerp(a.tt_c,b.tt_c,t),pressure:lerp(a.pt_kpa,b.pt_kpa,t)};
+  }
   const pts = sections.filter(sec => stations[sec[1]]).map(sec => ({z:sec[2], st:stations[sec[1]]}));
   if (!pts.length) return {mach:0, velocity:0, temperature:null, pressure:null};
   let a=pts[0], b=pts[0], t=0;
@@ -867,7 +952,8 @@ function localFlow(z, data=last) {
           temperature:val("tt_c"), pressure:val("pt_kpa")};
 }
 
-const FLOW_START=-302.2, FLOW_END=885;
+const FLOW_START=-302.2;
+let FLOW_END=885;
 let flowTimeline=[];
 let flowPhase=0;
 let previousFrame=null;
@@ -1033,10 +1119,14 @@ function drawNozzleLabels(g,data) {
   const valid=data.ok!==false && data.running && nozzle && ambient>0;
   const area=data.nozzle_area_mm2;
   const ratio=Number.isFinite(area)&&area>0?area/13685:null;
-  const right=xOf(885,1400);
+  const right=xOf(visualCD?960:885,1400);
   // Existing nozzle model is convergent: area ratio is current A8 divided by dry automatic A8.
   cutawayLabel(g,"A8 / dry A8: "+fmt(ratio,2),right,CUT_MID-190,"right");
   cutawayLabel(g,"NPR: "+(valid?fmt(nozzle.pt_kpa/ambient,2):"—"),right,CUT_MID-165,"right");
+  if(visualCD) {
+    cutawayLabel(g,"A9/A8 "+fmt(data.nozzle_exit_ratio||1,2)+" · M "+(valid?fmt(data.exit_mach,2):"—")+" · "+(data.nozzle_expansion||"off"),right,CUT_MID+198,"right");
+  }
+
 }
 
 function syncBleedValve() {
@@ -1483,8 +1573,26 @@ function setText(id, text) {
 let lastMetricsHTML = "";
 let lastChipsKey = "";
 
+function updateHeaderThrottle() {
+  if(typeof pilotMode==="undefined" || !$("header-throttle")) return;
+  const main=Number($("throttle").value);
+  setText("header-throttle",fmt(main,0));
+  setText("header-lever",pilotMode?"Main · Lever "+fmt(Number($("power-lever").value),0)+"%":"Main · Manual");
+}
+function updateHeaderTelemetry(data) {
+  setText("header-rpm",Math.round(data.rpm||0).toLocaleString("en-US"));
+  updateHeaderThrottle();
+  const cd=data.nozzle_type==="cd";
+  const ratio=fmt(data.nozzle_exit_ratio||1,2);
+  const mach=fmt(data.running?data.exit_mach:0,2);
+  setText("header-nozzle-type",cd?"de Laval C-D":"Convergent");
+  setText("header-exit-ratio",ratio);
+  setText("header-exit-mach",mach);
+  setText("nozzle-cd-state",cd?"A9/A8 "+ratio+" · "+(data.nozzle_expansion||"off"):"");
+}
 function render(data) {
   last = data;
+  updateHeaderTelemetry(data);
   setText("thrust", fmt(data.thrust_n, 1));
   setText("thrust-lbf", fmt(data.thrust_lbf, 1) + " lbf");
   setText("header-fuel-value", fmt(data.main_fuel_flow_kg_s, 3) + " kg/s");
@@ -1538,6 +1646,7 @@ function waitMs(ms) {
 function setThrottle(pct) {
   $("throttle").value = String(pct);
   $("throttle-val").textContent = pct + "%";
+  updateHeaderThrottle();
 }
 
 function setAbThrottle(pct) {
@@ -2216,6 +2325,9 @@ function syncPilotMode() {
   });
   document.querySelectorAll("#dials input").forEach(e=>e.disabled=pilotMode);
   $("dials").classList.toggle("pilot-locked",pilotMode);
+  $("nozzle-type").value=selectedNozzleType();
+  $("nozzle-type").disabled=pilotMode;
+  updateHeaderThrottle();
 }
 
 $("power-lever").addEventListener("input",()=>{
@@ -2252,6 +2364,16 @@ $("pilot-mode").addEventListener("click",()=>{
   }
   syncPilotMode();
 });
+
+$("nozzle-type").addEventListener("change",()=>{
+  if(pilotMode)return;
+  cancelStartup();
+  manualNozzleType=$("nozzle-type").value;
+  schedule();
+});
+$("power-lever").addEventListener("input",updateHeaderThrottle);
+document.querySelectorAll(".lever-shortcuts button").forEach(b=>b.addEventListener("click",updateHeaderThrottle));
+$("throttle").addEventListener("input",updateHeaderThrottle);
 
 $("startup").addEventListener("click",e=>{
   if(!pilotMode)return;

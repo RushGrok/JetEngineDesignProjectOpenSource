@@ -3,9 +3,9 @@ let modPromise = null;
 function load() {
   if (!modPromise) {
     modPromise = (async () => {
-      importScripts("turbojet_sim.js?v=fuel-schedule-1");
+      importScripts("turbojet_sim.js?v=cd-nozzle-1");
       return await createTurbojetSim({
-        locateFile: (file, prefix) => prefix + file + (file.endsWith(".wasm") ? "?v=fuel-schedule-1" : "")
+        locateFile: (file, prefix) => prefix + file + (file.endsWith(".wasm") ? "?v=cd-nozzle-1" : "")
       });
     })();
   }

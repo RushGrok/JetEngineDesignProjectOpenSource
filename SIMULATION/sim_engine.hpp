@@ -64,6 +64,7 @@ struct SimInput {
     // false: bled air returns ahead of the afterburner (J58 style). true: bled air is dumped overboard.
     bool bleed_overboard = false;
     bool fuel_track_airflow = true; // false: fixed kg/s
+    bool nozzle_cd = false;
     Assumptions assumptions;
 };
 
@@ -117,6 +118,10 @@ struct SimResult {
     double nozzle_area_mm2 = 13685.0;
     bool nozzle_choked = false;
     bool nozzle_manual = false;
+    bool nozzle_cd = false;
+    double nozzle_exit_ratio = 1.0;
+    double nozzle_exit_area_mm2 = 13685.0;
+    std::string nozzle_expansion = "convergent";
 
     double compressor_power_w = 0.0;
     double turbine_power_w = 0.0;

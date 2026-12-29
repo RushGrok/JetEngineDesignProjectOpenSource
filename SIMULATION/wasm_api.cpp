@@ -99,6 +99,9 @@ turbojet::SimInput parse_sim_input(const std::string& body) {
     std::string dest;
     if (extract_string(body, "bleed_destination", dest)) in.bleed_overboard = (dest == "overboard");
 
+    std::string nozzle_type;
+    if (extract_string(body, "nozzle_type", nozzle_type)) in.nozzle_cd = (nozzle_type == "cd");
+
     std::string fuel_mode;
     if (extract_string(body, "fuel_mode", fuel_mode)) in.fuel_track_airflow = (fuel_mode != "fixed");
 

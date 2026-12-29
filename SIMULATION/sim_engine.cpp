@@ -1110,7 +1110,7 @@ SimResult solve_once(const SimInput& input) {
     return res;
 }
 
-SimResult solve(const SimInput& input) {
+SimResult solve_convergent(const SimInput& input) {
     SimResult primary = solve_once(input);
     if (!input.fuel_track_airflow || input.throttle_pct <= 0.0) return primary;
 
@@ -1132,6 +1132,75 @@ SimResult solve(const SimInput& input) {
         return fallback;
     }
     return primary;
+}
+
+SimResult solve(const SimInput& input) {
+    SimResult res = solve_convergent(input);
+    res.nozzle_cd = input.nozzle_cd;
+    res.nozzle_exit_area_mm2 = res.nozzle_area_mm2;
+    if (!input.nozzle_cd) return res;
+    res.nozzle_expansion = "off";
+    if (!res.ok || !res.running) return res;
+    if (!res.nozzle_choked) {
+        res.nozzle_expansion = "unchoked";
+        return res;
+    }
+
+    // A choked throat isolates the upstream engine from the diverging section.
+    auto it=std::find_if(res.stations.begin(),res.stations.end(),
+                         [](const StationResult& st){return st.id=="nozzle";});
+    if(it==res.stations.end()) return res;
+    StationResult throat=*it;
+    const Assumptions& a=input.assumptions;
+    Gas hot(a.cp_hot_j_kgk,a.gamma_hot);
+    const double g=hot.gamma;
+    const double pt=throat.pt_kpa*1000.0;
+    const double tt=throat.tt_k;
+    const double pamb=std::max(a.ambient_pressure_pa,1000.0);
+    constexpr double max_ratio=1.72;
+    auto area_ratio=[g](double m) {
+        return (1.0/m)*std::pow((2.0/(g+1.0))*(1.0+(g-1.0)*0.5*m*m),(g+1.0)/(2.0*(g-1.0)));
+    };
+    double m=std::sqrt(std::max(0.0,2.0/(g-1.0)*(std::pow(pt/pamb,(g-1.0)/g)-1.0)));
+    m=std::max(1.0,m);
+    double ratio=area_ratio(m);
+    res.nozzle_expansion="ideal";
+    if(ratio>max_ratio) {
+        ratio=max_ratio;
+        double lo=1.0,hi=std::max(2.0,m);
+        for(int k=0;k<60;k++) {
+            double mid=0.5*(lo+hi);
+            if(area_ratio(mid)<ratio) lo=mid; else hi=mid;
+        }
+        m=0.5*(lo+hi);
+        res.nozzle_expansion="underexpanded";
+    }
+    double temp_ratio=1.0/(1.0+(g-1.0)*0.5*m*m);
+    double ts=tt*temp_ratio;
+    double ps=pt*std::pow(temp_ratio,g/(g-1.0));
+    if(res.nozzle_expansion=="ideal") ps=pamb;
+    double v=m*std::sqrt(g*hot.r*ts);
+    res.nozzle_exit_ratio=ratio;
+    res.nozzle_exit_area_mm2=res.nozzle_area_mm2*ratio;
+    double pressure_a=res.nozzle_exit_area_mm2*1.0e-6;
+    res.thrust_n=throat.mass_flow_kg_s*v
+        -res.air_mass_flow_kg_s*std::max(a.flight_speed_m_s,0.0)
+        +(ps-pamb)*pressure_a;
+    res.thrust_lbf=res.thrust_n*0.224808943;
+    res.tsfc_kg_nh=res.thrust_n>1.0 ? res.total_fuel_flow_kg_s*3600.0/res.thrust_n : 0.0;
+    res.exit_mach=m;
+    res.exit_velocity_m_s=v;
+    StationResult exit=throat;
+    exit.id="nozzle_exit";exit.name="C-D exit";exit.z_mm=960.0;
+    exit.ts_k=ts;exit.ts_c=ts-273.15;exit.ps_kpa=ps/1000.0;
+    exit.velocity_m_s=v;exit.mach=m;
+    res.stations.push_back(exit);
+    std::ostringstream st;
+    st<<std::fixed<<std::setprecision(0)
+      <<"Converged steady-state ("<<res.mode<<") at "<<res.rpm<<" RPM, "
+      <<std::setprecision(1)<<res.thrust_n<<" N thrust (nozzle choked, C-D "<<res.nozzle_expansion<<").";
+    res.status=st.str();
+    return res;
 }
 
 std::string result_to_json(const SimResult& r) {
@@ -1171,6 +1240,10 @@ std::string result_to_json(const SimResult& r) {
     o << "\"flight_mach\":" << clean_num(r.flight_mach) << ",";
     o << "\"nozzle_area_mm2\":" << clean_num(r.nozzle_area_mm2) << ",";
     o << "\"nozzle_choked\":" << (r.nozzle_choked ? "true" : "false") << ",";
+    o << "\"nozzle_type\":\"" << (r.nozzle_cd ? "cd" : "convergent") << "\",";
+    o << "\"nozzle_exit_ratio\":" << clean_num(r.nozzle_exit_ratio) << ",";
+    o << "\"nozzle_exit_area_mm2\":" << clean_num(r.nozzle_exit_area_mm2) << ",";
+    o << "\"nozzle_expansion\":\"" << r.nozzle_expansion << "\",";
     o << "\"nozzle_manual\":" << (r.nozzle_manual ? "true" : "false") << ",";
     o << "\"compressor_power_kw\":" << clean_num(r.compressor_power_w / 1000.0) << ",";
     o << "\"bleed_fraction\":" << clean_num(r.bleed_fraction) << ",";
