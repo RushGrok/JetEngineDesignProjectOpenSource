@@ -139,6 +139,19 @@
   .nozzle-mode { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #94a3b8; color:#334155; }
   .nozzle-mode.manual { background:#e2e8f0; border-color:#334155; }
   #nozzle-auto { width:100%; margin-top:8px; padding:8px 12px; font-size:13px; font-weight:700; border:1px solid #64748b; background:#fff; color:#1e293b; }
+  .flight-panel { background:#eef2ff; border-color:#6366f1; }
+  .flight-panel h2 { color:#3730a3; }
+  .flight-state { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #a5b4fc; color:#3730a3; }
+  .flight-state.on { background:#3730a3; border-color:#3730a3; color:#fff; }
+  .flight-buttons { display:flex; gap:8px; }
+  .flight-buttons button { flex:1; padding:9px 8px; font-size:13px; font-weight:750; border:1px solid #4338ca; background:#fff; color:#3730a3; border-radius:8px; cursor:pointer; }
+  #flight-toggle[aria-pressed=true] { background:#3730a3; color:#fff; }
+  .flight-readout { display:none; align-items:center; gap:10px; margin-top:4px; padding:3px 8px; border:1px solid #c7d2fe; border-radius:10px; background:#eef2ff; font-size:12px; text-align:left; }
+  .flight-readout.show { display:flex; }
+  .flight-readout b { font-variant-numeric:tabular-nums; }
+  .flight-readout .fs-main { font-size:15px; font-weight:750; color:#3730a3; white-space:nowrap; }
+  .flight-readout .fs-sub { color:#334155; white-space:nowrap; }
+  #flight-trace { width:150px; height:40px; background:#fff; border:1px solid #c7d2fe; border-radius:6px; }
   #ignition-flash {
     position:absolute; z-index:6; pointer-events:none; width:92px; height:92px; margin:-46px 0 0 -46px;
     border-radius:50%; background:radial-gradient(circle, #fff7cc 0%, #ffb703 28%, #f97316 52%, rgba(249,115,22,0) 72%);
@@ -194,6 +207,13 @@
     <div class="label">Net thrust</div>
     <strong id="thrust">0.0</strong><span>N</span>
     <div id="thrust-lbf" style="color:var(--muted)">0.0 lbf</div>
+    <div class="flight-readout" id="flight-readout" aria-live="off">
+      <div>
+        <div class="fs-main"><span id="flight-ms">0.0</span> m/s · Mach <span id="flight-mach">0.00</span></div>
+        <div class="fs-sub"><span id="flight-kmh">0</span> km/h · <span id="flight-mph">0</span> mph · drag <span id="flight-drag">0</span> N</div>
+      </div>
+      <canvas id="flight-trace" width="150" height="40" aria-label="Flight speed versus time"></canvas>
+    </div>
   </div>
   <div class="audio">
     <button id="music" type="button">Play</button>
@@ -236,6 +256,17 @@
         <input id="nozzle" type="range" min="8000" max="22000" step="1" value="13685" aria-label="Nozzle throat area in square millimeters">
         <div class="ticks"><span>8000</span><span>13685 dry</span><span>19113 AB</span><span>22000</span></div>
         <button id="nozzle-auto" type="button">Use automatic nozzle</button>
+      </div>
+      <div class="control-panel flight-panel">
+        <div class="control-heading"><h2>Flight mode</h2><span class="flight-state" id="flight-state">OFF</span></div>
+        <p class="control-help">The engine pushes a simple aircraft: each step changes speed by (net thrust − drag) ÷ mass × time.</p>
+        <div class="flight-buttons">
+          <button id="flight-toggle" type="button" aria-pressed="false">Turn On Flight Mode</button>
+          <button id="flight-reset" type="button">Reset speed to 0</button>
+        </div>
+        <label class="pill"><span>Aircraft mass</span><input id="aircraft_mass_kg" inputmode="decimal" value="150"><em>kg</em></label>
+        <label class="pill"><span>Drag area CdA</span><input id="drag_cda_m2" inputmode="decimal" value="0.020"><em>m²</em></label>
+        <p class="control-help">Drag = ½·ρ·V²·CdA·rise(M). Transonic drag rise multiplies CdA: 1.0 below Mach 0.8, ramping to 2.5 at Mach 1.05, then easing to 2.0 by Mach 1.5 and staying there.</p>
       </div>
       <h2>Inputs</h2>
       <label class="pill"><span>Ambient temperature</span><input id="ambient_temperature_k" inputmode="decimal" value="277.7"><em>K</em></label>
@@ -1214,6 +1245,131 @@ new ResizeObserver(()=>{
 }).observe($("engine"));
 requestAnimationFrame(animateFlow);
 
+// Flight mode: a point-mass aircraft pushed by the solver's net thrust.
+let flightMode = false;
+let flightTimer = null;
+let flightLastTime = null;
+let flightBusy = false;
+let flightTrace = [];
+let flightClock = 0;
+const FLIGHT_STEP_MS = 150;
+
+function flightAmbient() {
+  const T = Math.max(1, num("ambient_temperature_k"));
+  const P = Math.max(1, num("ambient_pressure_pa"));
+  return { rho: P / (287.05 * T), a: Math.sqrt(1.4 * 287.05 * T) };
+}
+function dragRise(m) {
+  if (m <= 0.8) return 1.0;
+  if (m <= 1.05) return 1.0 + 1.5 * (m - 0.8) / 0.25;
+  if (m < 1.5) {
+    const t = (m - 1.05) / 0.45;
+    return 2.5 - 0.5 * t * t * (3 - 2 * t);
+  }
+  return 2.0;
+}
+function flightDrag(v) {
+  const { rho, a } = flightAmbient();
+  const cda = Math.max(0, num("drag_cda_m2"));
+  return 0.5 * rho * v * v * cda * dragRise(v / a);
+}
+function steadyPoint(data) {
+  return !!(data && data.ok !== false && data.running && Number.isFinite(data.thrust_n));
+}
+function drawFlightTrace() {
+  const c = $("flight-trace"), g = c.getContext("2d");
+  const W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  if (flightTrace.length < 2) return;
+  const t1 = flightTrace[flightTrace.length - 1].t;
+  const t0 = Math.max(flightTrace[0].t, t1 - 120);
+  const pts = flightTrace.filter(p => p.t >= t0);
+  const vmax = Math.max(50, ...pts.map(p => p.v)) * 1.1;
+  g.strokeStyle = "#4338ca";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  pts.forEach((p, i) => {
+    const x = 2 + (p.t - t0) / Math.max(1e-6, t1 - t0) * (W - 4);
+    const y = H - 2 - p.v / vmax * (H - 4);
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  });
+  g.stroke();
+}
+function updateFlightReadout(v) {
+  const { a } = flightAmbient();
+  $("flight-ms").textContent = v.toFixed(1);
+  $("flight-kmh").textContent = (v * 3.6).toFixed(0);
+  $("flight-mph").textContent = (v * 2.236936).toFixed(0);
+  $("flight-mach").textContent = (v / a).toFixed(2);
+  $("flight-drag").textContent = flightDrag(v).toFixed(0);
+  drawFlightTrace();
+}
+function recordFlight(v) {
+  flightTrace.push({ t: flightClock, v });
+  if (flightTrace.length > 4000) flightTrace.splice(0, flightTrace.length - 4000);
+}
+async function flightStep() {
+  flightTimer = null;
+  if (!flightMode || flightBusy) return;
+  flightBusy = true;
+  const now = performance.now();
+  let dt = flightLastTime === null ? FLIGHT_STEP_MS / 1000 : (now - flightLastTime) / 1000;
+  flightLastTime = now;
+  dt = Math.max(0, Math.min(dt, 2));
+  try {
+    await solverReady;
+    if (!flightMode) return;
+    const data = await solveRequest(payload());
+    render(data);
+    let v = Math.max(0, num("flight_speed_m_s"));
+    const thrust = steadyPoint(data) ? data.thrust_n : 0;
+    const mass = Math.max(0.1, num("aircraft_mass_kg"));
+    v = Math.max(0, v + (thrust - flightDrag(v)) / mass * dt);
+    flightClock += dt;
+    $("flight_speed_m_s").value = v.toFixed(2);
+    recordFlight(v);
+    updateFlightReadout(v);
+  } catch (err) {
+    $("status").textContent = String(err);
+  } finally {
+    flightBusy = false;
+    if (flightMode) flightTimer = setTimeout(flightStep, FLIGHT_STEP_MS);
+  }
+}
+function setFlightMode(on) {
+  flightMode = on;
+  $("flight-toggle").setAttribute("aria-pressed", String(on));
+  $("flight-toggle").textContent = on ? "Turn Off Flight Mode" : "Turn On Flight Mode";
+  $("flight-state").textContent = on ? "ON" : "OFF";
+  $("flight-state").classList.toggle("on", on);
+  $("flight-readout").classList.toggle("show", on || flightTrace.length > 0);
+  if (flightTimer) { clearTimeout(flightTimer); flightTimer = null; }
+  if (on) {
+    flightLastTime = null;
+    if (!flightTrace.length) recordFlight(Math.max(0, num("flight_speed_m_s")));
+    updateFlightReadout(Math.max(0, num("flight_speed_m_s")));
+    flightTimer = setTimeout(flightStep, 0);
+  } else {
+    updateFlightReadout(Math.max(0, num("flight_speed_m_s")));
+  }
+}
+$("flight-toggle").addEventListener("click", () => setFlightMode(!flightMode));
+$("flight-reset").addEventListener("click", () => {
+  $("flight_speed_m_s").value = "0.0";
+  flightClock = 0;
+  flightTrace = [];
+  recordFlight(0);
+  updateFlightReadout(0);
+  if (!flightMode) $("flight-readout").classList.remove("show");
+  schedule();
+});
+$("flight_speed_m_s").addEventListener("input", () => {
+  if (!flightMode) updateFlightReadout(Math.max(0, num("flight_speed_m_s")));
+});
+["ambient_temperature_k", "ambient_pressure_pa", "drag_cda_m2"].forEach(id => {
+  $(id).addEventListener("input", () => updateFlightReadout(Math.max(0, num("flight_speed_m_s"))));
+});
+
 buildDials();
 solverReady = initSolver();
 solverReady.then(() => specRequest()).then(spec => {
@@ -1221,7 +1377,7 @@ solverReady.then(() => specRequest()).then(spec => {
     + "<li>Model defaults used so the shaft can balance: incidence half-efficiency 60°, main fuel 0.020 kg/s at idle to 0.038 kg/s at full throttle, afterburner fuel 0.025 kg/s at 100% AB throttle. The earlier 0.013 / 0.065 kg/s fuel schedule and 12° incidence half-width do not produce a physical steady state on this geometry.</li>"
     + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
     + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>"
-    + "<li>Known limitation: 100% throttle with the afterburner lit at Mach 1.5 does not find a steady shaft balance.</li>"
+    + "<li>100% throttle with the afterburner lit at Mach 1.5 (501 m/s) finds a steady shaft balance, with the nozzle choked at exit Mach 1.00.</li>"
     + "<li>The nozzle slider can override throat area from 8000 to 22000 mm². Automatic mode still uses 13,685 mm² dry and opens toward 19,113 mm² as afterburner fuel rises.</li>";
 }).catch(() => {});
 run();
