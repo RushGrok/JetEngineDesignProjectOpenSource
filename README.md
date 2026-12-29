@@ -23,6 +23,39 @@ Details are in the [assembly notes](Hardware/assembly/README.md).
 The exhaust nozzle is now a full-360-degree variable convergent-divergent (de Laval) nozzle, shown in the afterburner-open position. It replaces the earlier convergent 7-petal nozzle, which was only the bottom half of a cutaway. It mounts on the same flange at Z = 825 mm, converges to the throat at Z = 885 mm, and its divergent flaps open at a 12 degree half-angle to an exit at Z = 999.3 mm, with an exit area ratio A9/A8 of 1.72 for a Mach 2 design exit. The standalone nozzle is in [`Hardware/13_de_laval_nozzle/`](Hardware/13_de_laval_nozzle/).
 
 
+
+## Parts
+
+Labeled views name the major parts. The full list, with positions in inches and millimeters, is in [docs/PARTS.md](docs/PARTS.md).
+
+![Side profile with the outer casing removed, parts labeled](docs/images/engine/labeled_side_nocasing.png)
+
+Side profile, casing off.
+
+![Three-quarter rear view with the outer casing removed, parts labeled](docs/images/engine/labeled_34_rear_nocasing.png)
+
+Three-quarter rear view, casing off.
+
+![Side profile with the outer casing on, outer parts labeled](docs/images/engine/labeled_side_casing.png)
+
+Side profile, casing on.
+
+Casing on:
+
+| Three-quarter front | Side |
+| --- | --- |
+| ![Three-quarter front, casing on](docs/images/engine/view1_34_front.png) | ![Side profile, casing on](docs/images/engine/view2_side.png) |
+| ![Three-quarter rear, casing on](docs/images/engine/view3_34_rear.png) | ![Top view, casing on](docs/images/engine/view4_top.png) |
+| Three-quarter rear | Top |
+
+Casing off:
+
+| Three-quarter front | Side |
+| --- | --- |
+| ![Three-quarter front, casing off](docs/images/engine/view1_34_front_nocasing.png) | ![Side profile, casing off](docs/images/engine/view2_side_nocasing.png) |
+| ![Three-quarter rear, casing off](docs/images/engine/view3_34_rear_nocasing.png) | ![Top view, casing off](docs/images/engine/view4_top_nocasing.png) |
+| Three-quarter rear | Top |
+
 ## Full engine
 
 [Open the real STL of the current combined assembly](Hardware/assembly/turbojet_complete_assembly_fixed.stl)
