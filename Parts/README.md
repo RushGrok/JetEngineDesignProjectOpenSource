@@ -54,3 +54,5 @@ To download every part at once, including the small leftover pieces, get [curren
 The full-resolution assembly (71.0 MB, 1,488,485 triangles) is [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). Use that one for printing or CAD. `000 Full-Assembly.stl`, plus `001 Inlet-Spike`, `002 Inlet-Diffuser`, `005 Main-Casing` and `036 Spray-Bar`, are simplified copies kept under 5 MB so GitHub's 3D viewer can open them. The full-detail versions of those parts are in [current_engine_parts.zip](../Hardware/assembly/current_engine_parts.zip).
 
 The six bypass tubes and the three rows of turbine guide vanes are joined to the main casing in the assembly mesh, so they are inside [005 Main-Casing](005%20Main-Casing.stl) rather than separate files.
+
+The files in this folder are turned to lie flat for viewing: the engine runs along X (inlet spike toward −X, nozzle toward +X) with the open top facing up (+Z). The full-resolution assembly and the zip keep the original engine coordinates (axis along Z).
