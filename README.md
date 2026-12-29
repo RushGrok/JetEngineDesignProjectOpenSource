@@ -160,7 +160,7 @@ On that blade, the stagger from the engine axis is 12° at the root and 70° at 
 
 ## Simulation
 
-The [C++ simulation](SIMULATION/) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
+The [C++ simulation](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html) models the revised full engine, from the inlet diffuser through the five-stage compressor, combustor, three-stage turbine, rear diffuser, and afterburner to the variable exhaust nozzle. The browser panel controls the main throttle, each of the five stator rows, and the afterburner, and displays thrust, shaft speed, airflow, fuel flow, and temperature, pressure, and Mach number at each station.
 
 ![C++ simulator panel at 100% throttle with the afterburner lit](SIMULATION/panel_cpp.png)
 
