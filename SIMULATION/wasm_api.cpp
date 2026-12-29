@@ -99,6 +99,9 @@ turbojet::SimInput parse_sim_input(const std::string& body) {
     std::string dest;
     if (extract_string(body, "bleed_destination", dest)) in.bleed_overboard = (dest == "overboard");
 
+    std::string fuel_mode;
+    if (extract_string(body, "fuel_mode", fuel_mode)) in.fuel_track_airflow = (fuel_mode != "fixed");
+
     auto& a = in.assumptions;
     extract_number(body, "ambient_temperature_k", a.ambient_temperature_k);
     extract_number(body, "ambient_pressure_pa", a.ambient_pressure_pa);

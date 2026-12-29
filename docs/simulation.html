@@ -350,6 +350,25 @@
     .layout { grid-template-columns:minmax(0,1fr); }
     .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
+  .fuel-mode-bar { display:flex; align-items:center; gap:5px; margin-bottom:6px; }
+  .fuel-mode-bar b { margin-right:4px; font-size:13px; }
+  .fuel-mode-bar button { flex:1; padding:4px 7px; border:1px solid #64748b; border-radius:7px; background:#e6e0d2; color:#172033; font-weight:700; font-size:12px; cursor:pointer; }
+  .fuel-mode-bar button[aria-pressed=true] { background:#1e3a5f; color:#fff; border-color:#1e3a5f; }
+  .fuel-settings { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 5px; margin-top:5px; }
+  .fuel-settings .pill { margin:0; }
+  .fuel-settings output { font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .flight-panel { grid-column:auto; }
+  @media (min-width:901px) {
+    .fuel-mode-bar { grid-column:1 / -1; margin-bottom:0; }
+  }
+  @media (min-width:1201px) {
+    .layout > section:first-child .fuel-settings .pill { padding:2px 6px; gap:2px; }
+    .layout > section:first-child .fuel-settings .pill span { font-size:10px; }
+    .layout > section:first-child .fuel-settings .pill input { width:39px; font-size:11px; }
+    .fuel-settings output { font-size:10px; }
+    .layout > section:first-child .fuel-settings .pill input { width:45px; flex:0 0 45px; }
+    .layout > section:first-child .fuel-settings .pill { padding-left:4px; padding-right:4px; }
+  }
 </style>
 </head>
 <body>
@@ -393,10 +412,21 @@
 <main>
   <div class="layout">
     <section class="card">
+      <div class="fuel-mode-bar" role="group" aria-label="Fuel schedule">
+        <b>Fuel</b>
+        <button type="button" id="fuel-track" aria-pressed="true">Track airflow</button>
+        <button type="button" id="fuel-fixed" aria-pressed="false">Fixed kg/s</button>
+      </div>
       <div class="control-panel throttle-panel">
         <div class="control-heading"><h2><label for="throttle">Main Throttle</label></h2><strong id="throttle-val">0%</strong></div>
         <input id="throttle" type="range" min="0" max="100" step="1" value="0" aria-label="Main throttle">
         <div class="ticks"><span>Off</span><span>25%</span><span>50%</span><span>75%</span><span>Full</span></div>
+        <div class="fuel-settings">
+          <label class="pill"><span>Fuel 100%</span><input id="fuel_flow_full_kg_s" inputmode="decimal" value="0.038"><em>kg/s</em></label>
+          <output id="fuel-full-far" for="fuel_flow_full_kg_s"></output>
+          <label class="pill"><span>Idle</span><input id="fuel_flow_idle_kg_s" inputmode="decimal" value="0.020"><em>kg/s</em></label>
+          <output id="fuel-idle-far" for="fuel_flow_idle_kg_s"></output>
+        </div>
       </div>
       <div class="control-panel afterburner-panel">
         <div class="control-heading"><h2>Afterburner</h2><span class="ab-state" id="ab-state">OFF</span></div>
@@ -404,6 +434,10 @@
         <div class="ab-slider-label"><label for="ab">Afterburner throttle</label><strong id="ab-val">0%</strong></div>
         <input id="ab" type="range" min="0" max="100" step="1" value="0" aria-label="Afterburner throttle">
         <div class="ticks"><span>Off</span><span>50%</span><span>Full</span></div>
+        <div class="fuel-settings">
+          <label class="pill"><span>AB fuel 100%</span><input id="ab_fuel_flow_full_kg_s" inputmode="decimal" value="0.025"><em>kg/s</em></label>
+          <output id="fuel-ab-far" for="ab_fuel_flow_full_kg_s"></output>
+        </div>
       </div>
       <div class="control-panel startup-panel">
         <div class="control-heading"><h2>Startup</h2><span class="ab-state" id="startup-state">READY</span></div>
@@ -444,9 +478,6 @@
       <label class="pill"><span>Ambient pressure</span><input id="ambient_pressure_pa" inputmode="decimal" value="83428"><em>Pa</em></label>
       <label class="pill"><span>Flight speed</span><input id="flight_speed_m_s" inputmode="decimal" value="0.0"><em>m/s</em></label>
       <label class="pill"><span>Fuel LHV</span><input id="fuel_lhv_mj" inputmode="decimal" value="43.0"><em>MJ/kg</em></label>
-      <label class="pill"><span>Idle fuel flow</span><input id="fuel_flow_idle_kg_s" inputmode="decimal" value="0.020"><em>kg/s</em></label>
-      <label class="pill"><span>Full fuel flow</span><input id="fuel_flow_full_kg_s" inputmode="decimal" value="0.038"><em>kg/s</em></label>
-      <label class="pill"><span>AB fuel at 100%</span><input id="ab_fuel_flow_full_kg_s" inputmode="decimal" value="0.025"><em>kg/s</em></label>
     </section>
     <section>
       <div class="card diagram-wrap">
@@ -486,6 +517,7 @@ let wasmModule = null;
 let solverReady = null;
 let nozzleManual = false;
 let bleedOverboard = false;
+let fuelMode = "track";
 let startupRunning = false;
 let startupToken = 0;
 
@@ -509,12 +541,14 @@ function loadScript(src) {
 }
 
 async function initSolver() {
-  const wasmScripts = ["turbojet_sim.js", "web/turbojet_sim.js"];
+  const wasmScripts = ["turbojet_sim.js?v=fuel-schedule-1", "web/turbojet_sim.js?v=fuel-schedule-1"];
   for (const src of wasmScripts) {
     try {
       await loadScript(src);
       if (typeof createTurbojetSim === "function") {
-        wasmModule = await createTurbojetSim();
+        wasmModule = await createTurbojetSim({
+        locateFile: (file, prefix) => prefix + file + (file.endsWith(".wasm") ? "?v=fuel-schedule-1" : "")
+      });
         return "wasm";
       }
     } catch (err) {}
@@ -565,6 +599,7 @@ function payload() {
     nozzle_area_mm2: nozzleManual ? Number($("nozzle").value) : 0,
     bleed_fraction: Math.max(0, Math.min(20, num("bleed"))) / 100,
     bleed_overboard: bleedOverboard,
+    fuel_mode: fuelMode,
     ambient_temperature_k: num("ambient_temperature_k"),
     ambient_pressure_pa: num("ambient_pressure_pa"),
     flight_speed_m_s: num("flight_speed_m_s"),
@@ -1462,6 +1497,23 @@ $("bleed-valve").addEventListener("click", () => {
   setBleed(num("bleed") > 0 ? 0 : lastBleedPercent, false);
 });
 syncBleedValve();
+function syncFuelControls() {
+  const track=fuelMode==="track";
+  $("fuel-track").setAttribute("aria-pressed",String(track));
+  $("fuel-fixed").setAttribute("aria-pressed",String(!track));
+  [["fuel_flow_full_kg_s","fuel-full-far"],["fuel_flow_idle_kg_s","fuel-idle-far"],["ab_fuel_flow_full_kg_s","fuel-ab-far"]].forEach(([input,out])=>{
+    let fuel=Math.max(0,num(input));
+    if(input==="fuel_flow_full_kg_s") fuel=Math.max(fuel,Math.max(0,num("fuel_flow_idle_kg_s")));
+    $(out).textContent="FAR "+(fuel/1.522803894038125).toFixed(4);
+    $(input).title="kg/s in Fixed kg/s mode; static reference for the equivalent fuel-air ratio in Track airflow mode";
+  });
+}
+[["fuel-track","track"],["fuel-fixed","fixed"]].forEach(([id,mode])=>{
+  $(id).addEventListener("click",()=>{cancelStartup();fuelMode=mode;syncFuelControls();schedule();});
+});
+["fuel_flow_full_kg_s","fuel_flow_idle_kg_s","ab_fuel_flow_full_kg_s"].forEach(id=>$(id).addEventListener("input",syncFuelControls));
+syncFuelControls();
+
 $("ignition").addEventListener("click", () => { cancelStartup(); ignition = !ignition; schedule(); });
 $("startup").addEventListener("click", () => {
   if (!startupRunning && !flightMode) setFlightMode(true);

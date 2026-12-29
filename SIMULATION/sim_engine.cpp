@@ -400,13 +400,20 @@ struct MarchOut {
     double bleed_tt = 0.0;
     double bleed_pt = 0.0;
     double core_mass = 0.0;
+    double main_fuel = 0.0;
+    double ab_fuel = 0.0;
+    double main_far = 0.0;
+    double ab_far = 0.0;
     std::vector<std::string> warnings;
 };
+
+thread_local bool use_minimum_fuel = false;
 
 MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
                double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
                const Assumptions& a, double nozzle_area_override_mm2 = 0.0,
-               double bleed_fraction = 0.0, bool bleed_overboard = false) {
+               double bleed_fraction = 0.0, bool bleed_overboard = false,
+               bool fuel_track = false) {
     MarchOut out;
     const double bleed_b = clamp_val(bleed_fraction, 0.0, 0.20);
     const bool bleed_on = bleed_b > 0.0;
@@ -561,11 +568,21 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
     out.opr = pt / std::max(pt_inlet_face, 1.0);
 
     const double core_mass = row_mass; // inlet flow minus bleed (== mass_flow when bleed is 0)
+    // Scheduled fuel is resolved for every candidate airflow inside the mass-flow match.
+    // With bleed, main fuel follows the air that actually enters the combustor.
+    const double scheduled_main_far = fuel_track ? main_fuel / kFuelReferenceAirflow : 0.0;
+    const double scheduled_ab_far = fuel_track ? ab_fuel / kFuelReferenceAirflow : 0.0;
+    if (fuel_track) {
+        double scheduled = scheduled_main_far * core_mass;
+        main_fuel = use_minimum_fuel ? std::max(main_fuel, scheduled) : scheduled;
+    }
     double hot_mass = core_mass + main_fuel;
     // Enthalpy balance referenced to 298.15 K, so the cold-air / hot-gas cp change does not
     // create a spurious temperature jump.
     constexpr double kTref = 298.15;
-    double tt4 = kTref + (core_mass * cold.cp * (tt - kTref) + main_fuel * eta_b * a.fuel_lhv_j_kg) / (hot_mass * hot.cp);
+    double burning_main_fuel = main_fuel;
+    if (fuel_track) burning_main_fuel = std::min(main_fuel, 0.068 * core_mass);
+    double tt4 = kTref + (core_mass * cold.cp * (tt - kTref) + burning_main_fuel * eta_b * a.fuel_lhv_j_kg) / (hot_mass * hot.cp);
     if (tt4 <= 150.0 || !std::isfinite(tt4)) { out.reason = "combustor temperature invalid"; return out; }
     pt *= (1.0 - clamp_val(a.combustor_total_pressure_loss, 0.0, 0.45));
     tt = tt4;
@@ -661,6 +678,8 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         hot_mass = m_mix;
     }
 
+    if (fuel_track) ab_fuel = scheduled_ab_far * (hot_mass - main_fuel);
+
     double exit_mass = hot_mass;
     double ab_loss = clamp_val(a.afterburner_dry_pressure_loss, 0.0, 0.35);
     if (ab_lit && ab_fuel > 0.0) {
@@ -724,7 +743,7 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 
     // Energy balance of the core stream at the turbine exit (before any bleed return).
     double energy_rhs = core_mass * cold.cp * (tt0 - kTref) + compressor_power_core +
-                        main_fuel * eta_b * a.fuel_lhv_j_kg - turbine_power;
+                        burning_main_fuel * eta_b * a.fuel_lhv_j_kg - turbine_power;
     double energy_lhs = (core_mass + main_fuel) * hot.cp * (tt5 - kTref);
     out.energy_residual = (energy_lhs - energy_rhs) / std::max(std::abs(energy_rhs), 1.0);
 
@@ -747,6 +766,10 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
     out.bleed_tt = bleed_tt;
     out.bleed_pt = bleed_pt;
     out.core_mass = core_mass;
+    out.main_fuel = main_fuel;
+    out.ab_fuel = ab_fuel;
+    out.main_far = core_mass > 0.0 ? main_fuel / core_mass : 0.0;
+    out.ab_far = (hot_mass - main_fuel) > 0.0 ? ab_fuel / (hot_mass - main_fuel) : 0.0;
     out.compressor_power_w = compressor_power;
     out.turbine_power_w = turbine_power;
     out.thrust_n = thrust;
@@ -758,7 +781,8 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vanes,
                                    double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
                                    const Assumptions& a, double nozzle_area_override_mm2 = 0.0,
-                                   double bleed_fraction = 0.0, bool bleed_overboard = false) {
+                                   double bleed_fraction = 0.0, bool bleed_overboard = false,
+                                   bool fuel_track = false) {
     double lo_m = 0.0, hi_m = 0.0;
     double lo_f = 0.0;
     bool have_prev = false;
@@ -769,7 +793,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     for (int i = 0; i <= kScan; ++i) {
         double t = static_cast<double>(i) / kScan;
         double m = 0.08 * std::pow(14.0 / 0.08, t);
-        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
+        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard, fuel_track);
         if (!res.ok) {
             if (have_prev) {
                 // The next sample is past a flow limit (for example a turbine NGV choke).
@@ -781,7 +805,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
                 MarchOut edge;
                 for (int k = 0; k < 40; ++k) {
                     double mid = 0.5 * (good_m + bad_m);
-                    auto trial = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
+                    auto trial = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard, fuel_track);
                     if (trial.ok) { good_m = mid; edge = trial; }
                     else bad_m = mid;
                 }
@@ -820,7 +844,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     MarchOut best;
     for (int it = 0; it < 44; ++it) {
         double mid = 0.5 * (lo_m + hi_m);
-        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
+        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard, fuel_track);
         if (!res.ok) {
             hi_m = mid;
             continue;
@@ -863,7 +887,7 @@ double clean_num(double v) {
 } // namespace
 
 
-SimResult solve(const SimInput& input) {
+SimResult solve_once(const SimInput& input) {
     SimResult res;
     res.throttle_pct = clamp_val(input.throttle_pct, 0.0, 100.0);
     for (int i = 0; i < 5; ++i) {
@@ -876,6 +900,8 @@ SimResult solve(const SimInput& input) {
     res.bleed_overboard = input.bleed_overboard;
     const double bleed_fraction = res.bleed_fraction;
     const bool bleed_overboard = res.bleed_overboard;
+    const bool fuel_track = input.fuel_track_airflow;
+    res.fuel_track_airflow = fuel_track;
     const double nozzle_override_mm2 = res.nozzle_manual
         ? clamp_val(input.nozzle_area_mm2, 4000.0, 28000.0)
         : 0.0;
@@ -954,7 +980,7 @@ SimResult solve(const SimInput& input) {
     constexpr int kRpmSteps = 44;
     for (int i = 0; i <= kRpmSteps; ++i) {
         double rpm = 3000.0 + (62000.0 - 3000.0) * (static_cast<double>(i) / kRpmSteps);
-        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard);
+        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard, fuel_track);
         if (!m) continue;
         double bal = m->shaft_balance_w;
         double rel = std::abs(m->shaft_residual);
@@ -963,14 +989,20 @@ SimResult solve(const SimInput& input) {
             best_fallback = m;
             best_fallback_rpm = rpm;
         }
-        if (rel < 1.0e-4) {
+        // Constant fuel-air ratio can give two equilibria. The lower one is unstable:
+        // below it the shaft loses speed, above it the shaft accelerates. Track-airflow
+        // mode uses the stable equilibrium, where excess shaft power falls with RPM.
+        bool accept_exact = !fuel_track || !have_prev || prev_bal >= 0.0;
+        if (fuel_track && !have_prev) accept_exact = false;
+        if (rel < 1.0e-4 && accept_exact) {
             lo_rpm = hi_rpm = rpm;
             best_fallback = m;
             best_fallback_rpm = rpm;
             bracketed = false;
             break;
         }
-        if (have_prev && ((prev_bal <= 0.0 && bal >= 0.0) || (prev_bal >= 0.0 && bal <= 0.0))) {
+        bool rising = prev_bal <= 0.0 && bal >= 0.0 && !fuel_track;
+        if (have_prev && (rising || (prev_bal >= 0.0 && bal <= 0.0))) {
             lo_rpm = prev_rpm; lo_bal = prev_bal;
             hi_rpm = rpm;
             bracketed = true;
@@ -987,7 +1019,7 @@ SimResult solve(const SimInput& input) {
     if (bracketed) {
         for (int it = 0; it < 36; ++it) {
             double mid = 0.5 * (lo_rpm + hi_rpm);
-            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard);
+            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard, fuel_track);
             if (!m) break;
             solved = m;
             solved_rpm = mid;
@@ -1039,8 +1071,14 @@ SimResult solve(const SimInput& input) {
     res.thrust_n = solved->thrust_n;
     res.thrust_lbf = solved->thrust_n * 0.224808943;
     res.air_mass_flow_kg_s = solved->mass_flow;
+    if (fuel_track) {
+        main_fuel = solved->main_fuel;
+        ab_fuel = solved->ab_fuel;
+    }
     res.main_fuel_flow_kg_s = main_fuel;
     res.ab_fuel_flow_kg_s = ab_fuel;
+    res.main_fuel_air_ratio = solved->main_far;
+    res.ab_fuel_air_ratio = solved->ab_far;
     res.total_fuel_flow_kg_s = main_fuel + ab_fuel;
     res.tsfc_kg_nh = (res.thrust_n > 1.0) ? (res.total_fuel_flow_kg_s * 3600.0 / res.thrust_n) : 0.0;
     res.opr = solved->opr;
@@ -1072,6 +1110,30 @@ SimResult solve(const SimInput& input) {
     return res;
 }
 
+SimResult solve(const SimInput& input) {
+    SimResult primary = solve_once(input);
+    if (!input.fuel_track_airflow || input.throttle_pct <= 0.0) return primary;
+
+    // Dividing the idle fuel by full-throttle airflow gives a mixture too lean to
+    // sustain static idle. Keep the requested ratio whenever it gives a balanced
+    // solution; otherwise hold at least the throttle's original fuel flow.
+    bool no_balance = primary.mode == "NO SHAFT BALANCE" || primary.mode == "STALL / NO SOLUTION";
+    bool approximate = primary.ok && primary.running && std::abs(primary.shaft_residual) > 0.001;
+    if (!no_balance && !approximate) return primary;
+
+    struct Guard {
+        bool previous = use_minimum_fuel;
+        Guard() { use_minimum_fuel = true; }
+        ~Guard() { use_minimum_fuel = previous; }
+    } guard;
+    SimResult fallback = solve_once(input);
+    if (fallback.ok && fallback.running &&
+        (no_balance || std::abs(fallback.shaft_residual) < std::abs(primary.shaft_residual))) {
+        return fallback;
+    }
+    return primary;
+}
+
 std::string result_to_json(const SimResult& r) {
     std::ostringstream o;
     o << std::fixed << std::setprecision(4);
@@ -1090,6 +1152,10 @@ std::string result_to_json(const SimResult& r) {
     o << "\"thrust_n\":" << clean_num(r.thrust_n) << ",";
     o << "\"thrust_lbf\":" << clean_num(r.thrust_lbf) << ",";
     o << "\"air_mass_flow_kg_s\":" << clean_num(r.air_mass_flow_kg_s) << ",";
+    o << "\"fuel_mode\":\"" << (r.fuel_track_airflow ? "track" : "fixed") << "\",";
+    o << "\"main_fuel_air_ratio\":" << std::setprecision(6) << clean_num(r.main_fuel_air_ratio) << ",";
+    o << "\"ab_fuel_air_ratio\":" << clean_num(r.ab_fuel_air_ratio) << std::setprecision(4) << ",";
+    o << "\"fuel_reference_airflow_kg_s\":" << r.fuel_reference_airflow_kg_s << ",";
     o << "\"main_fuel_flow_kg_s\":" << clean_num(r.main_fuel_flow_kg_s) << ",";
     o << "\"ab_fuel_flow_kg_s\":" << clean_num(r.ab_fuel_flow_kg_s) << ",";
     o << "\"total_fuel_flow_kg_s\":" << clean_num(r.total_fuel_flow_kg_s) << ",";

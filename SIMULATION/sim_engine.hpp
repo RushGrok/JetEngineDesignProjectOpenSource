@@ -49,6 +49,9 @@ struct Assumptions {
     double positive_delta_swirl = 1.0;
 };
 
+// Inlet airflow at static full-throttle dry operation, Denver defaults, zero vanes and zero bleed.
+constexpr double kFuelReferenceAirflow = 1.522803894038125; // kg/s
+
 struct SimInput {
     double throttle_pct = 0.0;                 // 0..100
     std::array<double, 5> vanes_deg = {0, 0, 0, 0, 0}; // -20..+20
@@ -60,6 +63,7 @@ struct SimInput {
     double bleed_fraction = 0.0;
     // false: bled air returns ahead of the afterburner (J58 style). true: bled air is dumped overboard.
     bool bleed_overboard = false;
+    bool fuel_track_airflow = true; // false: fixed kg/s
     Assumptions assumptions;
 };
 
@@ -123,6 +127,12 @@ struct SimResult {
     double bleed_tt_k = 0.0;   // stage-2 stator exit total temperature of the bled air
     double bleed_pt_kpa = 0.0; // stage-2 stator exit total pressure of the bled air
     double core_mass_flow_kg_s = 0.0; // flow through stages 3-5 (inlet flow minus bleed)
+
+    bool fuel_track_airflow = true;
+    double fuel_reference_airflow_kg_s = kFuelReferenceAirflow;
+    double fuel_ab_reference_airflow_kg_s = kFuelReferenceAirflow;
+    double main_fuel_air_ratio = 0.0; // main fuel / combustor air
+    double ab_fuel_air_ratio = 0.0;   // AB fuel / air entering the afterburner
 
     double mass_residual = 0.0;
     double energy_residual = 0.0;
