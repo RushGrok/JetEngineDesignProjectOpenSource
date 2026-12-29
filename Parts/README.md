@@ -6,12 +6,12 @@ To download every part at once, including the small leftover pieces, get [curren
 
 | # | Part | What it is | Size |
 | --- | --- | --- | --- |
-| 000 | [Full-Assembly](000%20Full-Assembly.stl) | The whole engine, assembled. This is a lighter copy made so the GitHub viewer can open it. | 19.2 MB |
-| 001 | [Inlet-Spike](001%20Inlet-Spike.stl) | Pointed centerbody that sets up the inlet flow. | 9.9 MB |
-| 002 | [Inlet-Diffuser](002%20Inlet-Diffuser.stl) | Outer inlet cowl around the spike, slowing the incoming air. | 8.1 MB |
+| 000 | [Full-Assembly](000%20Full-Assembly.stl) | The whole engine, assembled. This is a lighter copy made so the GitHub viewer can open it. | 5.0 MB |
+| 001 | [Inlet-Spike](001%20Inlet-Spike.stl) | Pointed centerbody that sets up the inlet flow. | 3.0 MB |
+| 002 | [Inlet-Diffuser](002%20Inlet-Diffuser.stl) | Outer inlet cowl around the spike, slowing the incoming air. | 3.0 MB |
 | 003 | [Inlet-Strut](003%20Inlet-Strut.stl) | Struts that hold the spike inside the inlet. | 62 KB |
 | 004 | [Inlet-Vane](004%20Inlet-Vane.stl) | Fixed inlet guide vanes ahead of the first compressor rotor. The assembly models this row as a cutaway section, so it looks open on one side. | 482 KB |
-| 005 | [Main-Casing](005%20Main-Casing.stl) | Outer casing around the compressor, combustor, and turbine. Includes the six Bypass-Tube tubes and the three turbine Guide-Vane rows, which are joined to the casing mesh in the assembly and could not be separated as connected pieces. | 14.8 MB |
+| 005 | [Main-Casing](005%20Main-Casing.stl) | Outer casing around the compressor, combustor, and turbine. Includes the six Bypass-Tube tubes and the three turbine Guide-Vane rows, which are joined to the casing mesh in the assembly and could not be separated as connected pieces. | 4.5 MB |
 | 006 | [Turbine-Shaft](006%20Turbine-Shaft.stl) | Shaft joining the turbine rotors to the compressor rotors. | 1.1 MB |
 | 007 | [Compressor-Rotor (1)](007%20Compressor-Rotor%20%281%29.stl) | First compressor rotor, spinning with the shaft. | 1.0 MB |
 | 008 | [Stator-Vane (1)](008%20Stator-Vane%20%281%29.stl) | First variable compressor stator, behind rotor 1. | 1.4 MB |
@@ -42,7 +42,7 @@ To download every part at once, including the small leftover pieces, get [curren
 | 033 | [Turbine-Rotor (3)](033%20Turbine-Rotor%20%283%29.stl) | Third turbine rotor. | 1.2 MB |
 | 034 | [Centerbody](034%20Centerbody.stl) | Non-rotating fairing around the aft end of the shaft. | 81 KB |
 | 035 | [Afterburner-Casing](035%20Afterburner-Casing.stl) | Outer casing of the afterburner. | 832 KB |
-| 036 | [Spray-Bar](036%20Spray-Bar.stl) | One of twelve radial afterburner spray bars. | 6.8 MB |
+| 036 | [Spray-Bar](036%20Spray-Bar.stl) | One of twelve radial afterburner spray bars. | 4.0 MB |
 | 037 | [Afterburner-Igniter](037%20Afterburner-Igniter.stl) | One of two bolt-in triethylborane igniters for the afterburner. | 530 KB |
 | 038 | [Flame-Holder](038%20Flame-Holder.stl) | Two-ring V-gutter flame holder in the afterburner. | 116 KB |
 | 039 | [Afterburner-Liner](039%20Afterburner-Liner.stl) | Perforated liner inside the afterburner casing. | 3.2 MB |
@@ -51,6 +51,6 @@ To download every part at once, including the small leftover pieces, get [curren
 | 042 | [Nozzle-Throat](042%20Nozzle-Throat.stl) | Throat of the de Laval nozzle. | 33 KB |
 | 043 | [Nozzle-Exit](043%20Nozzle-Exit.stl) | Exit plane of the divergent flaps. | 335 KB |
 
-The full-resolution assembly (71.0 MB, 1,488,485 triangles) is [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). Use that one for printing or CAD. `000 Full-Assembly.stl` is a simplified copy for viewing only.
+The full-resolution assembly (71.0 MB, 1,488,485 triangles) is [Hardware/assembly/turbojet_complete_assembly_fixed.stl](../Hardware/assembly/turbojet_complete_assembly_fixed.stl). Use that one for printing or CAD. `000 Full-Assembly.stl`, plus `001 Inlet-Spike`, `002 Inlet-Diffuser`, `005 Main-Casing` and `036 Spray-Bar`, are simplified copies kept under 5 MB so GitHub's 3D viewer can open them. The full-detail versions of those parts are in [current_engine_parts.zip](../Hardware/assembly/current_engine_parts.zip).
 
 The six bypass tubes and the three rows of turbine guide vanes are joined to the main casing in the assembly mesh, so they are inside [005 Main-Casing](005%20Main-Casing.stl) rather than separate files.
