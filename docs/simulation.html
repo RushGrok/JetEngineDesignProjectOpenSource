@@ -369,6 +369,18 @@
     .layout > section:first-child .fuel-settings .pill input { width:45px; flex:0 0 45px; }
     .layout > section:first-child .fuel-settings .pill { padding-left:4px; padding-right:4px; }
   }
+  .bleed-valve, .bleed-valve.open {
+    left:41%; top:12.7%; padding:1px 4px; gap:3px; border:1px solid #475569;
+    border-radius:999px; font-size:8px; line-height:10px; font-weight:700;
+    background:#fbbf24; color:#111827; box-shadow:none;
+    min-width:0; min-height:0; height:15px; box-sizing:border-box;
+  }
+  .bleed-valve.open { background:#047857; color:#fff; border-color:#064e3b; }
+  .bleed-valve b { font-size:8px; letter-spacing:0; }
+  #bleed-valve-state { font-size:8px; }
+  .valve-track { width:15px; height:9px; box-sizing:border-box; border-width:1px; }
+  .valve-track i { top:1.5px; left:1px; width:4px; height:4px; }
+  .bleed-valve.open .valve-track i { left:8px; background:#047857; }
 </style>
 </head>
 <body>
@@ -489,7 +501,7 @@
               <canvas id="engine" width="1400" height="420" aria-label="Longitudinal cutaway of the turbojet engine"></canvas>
               <canvas id="flow-beads" width="1400" height="420" aria-label="Airflow beads colored by local airspeed"></canvas>
               <button id="bleed-valve" class="bleed-valve" type="button" role="switch" aria-checked="false" aria-label="Stage-2 bleed valve: closed">
-                <b>BLEED</b><span class="valve-track" aria-hidden="true"><i></i></span><span id="bleed-valve-state">CLOSED</span>
+                <b>BLEED</b><span class="valve-track" aria-hidden="true"><i></i></span><span id="bleed-valve-state">0%</span>
               </button>
             </div>
             <div id="stagechips" class="chip-row bottom"></div>
@@ -904,9 +916,7 @@ function drawBleedDucts(g) {
   });
 
   if(active) {
-    const pct=fmt(last.bleed_fraction*100,1).replace(/\.0$/,"");
-    const label=overboard ? "BLEED "+pct+"% → OVERBOARD" : "BLEED "+pct+"% → RETURN BEHIND TURBINE";
-    cutawayLabel(g,label,xOf(885,1400),CUT_MID+174,"right");
+    // The compact switch shows the bleed percentage; the bleed panel shows its destination.
   }
   g.restore();
 }
@@ -947,7 +957,7 @@ function syncBleedValve() {
   valve.setAttribute("aria-checked",String(open));
   valve.classList.toggle("open",open);
   const text=open?"OPEN "+fmt(v,Number.isInteger(v)?0:1)+"%":"CLOSED";
-  $("bleed-valve-state").textContent=text;
+  $("bleed-valve-state").textContent=open?fmt(v,Number.isInteger(v)?0:1)+"%":"0%";
   valve.title="Stage-2 bleed valve: "+text+". Click to "+(open?"close":"open")+".";
   valve.setAttribute("aria-label",valve.title);
 }
