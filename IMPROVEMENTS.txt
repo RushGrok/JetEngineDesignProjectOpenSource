@@ -1,0 +1,51 @@
+Turbojet engine — things to improve
+Made by Colton Sullivan
+December 29, 2026
+
+Applies to the current engine on GitHub (JetEngineDesignProjectOpenSource, the Parts folder / full assembly). This is a list only. No model has been started.
+
+
+1. Put every blade on a real root, in a slot in its disk
+
+Right now the compressor and turbine blades are fused to their disks as one piece. Change them to separate blades that slide into slots in the disk, like a production engine.
+
+- Compressor rotors (1)–(5): dovetail roots. Each blade gets a dovetail root that slides axially into a matching dovetail slot cut in the disk rim.
+- Turbine rotors (1)–(3): fir-tree roots. The turbine runs hot and spins hard, so use a fir-tree (multi-lobe) root for more bearing area and better load sharing.
+- One slot per blade, evenly spaced. Keep the blade count, airfoil, hub radius and tip radius the same as now.
+- Size the root neck and lobes for the centrifugal load at top speed (about 35,400 RPM in the sim), and check the stress before printing or machining.
+- Leave a small, controlled clearance in each slot so the blade seats under load but doesn't rattle at rest.
+
+2. Lock the blades in with retaining plates
+
+Blades that slide in axially need something to keep them from walking out.
+
+- Add a retaining plate ring on the front and back face of each rotor disk, covering the ends of the slots.
+- Bolt or pin the plates to the disk, with a lock (a lock tab, lock wire, or a snap ring in a groove) so the plates can't back off.
+- On the turbine, the plates can also act as seal plates to keep hot gas from leaking under the blade platforms.
+- Make sure the plates clear the stator vanes and guide vanes in front of and behind each rotor.
+
+3. Build the fuel injectors into the casing
+
+Right now the fuel ring and its supports are separate parts sitting inside the engine (Fuel-Ring and Fuel-Support).
+
+- Move the fuel feed into the combustor casing: a fuel manifold channel cast or printed inside the casing wall, running around the circumference.
+- Put the injector bosses into the casing wall, each with an injector nozzle that reaches through to the combustor.
+- Feed the manifold from one or two fuel inlet fittings on the outside of the casing.
+- Space the injectors evenly around the combustor, matching the current fuel ring's spray positions so the flame pattern stays the same.
+- Leave access to pull and clean each injector without taking the engine apart.
+- Do the same later for the afterburner spray bars, if it works out on the main combustor.
+
+4. Related items already known
+
+- The six bypass tubes and the three rows of turbine guide vanes are fused to the main casing in the mesh. Split them into their own parts so they can be printed, replaced and fitted separately.
+- The turbine guide vanes stop at a 66 mm (2.6 in) radius, leaving an open passage inside it. Don't change the guides unless you ask, only note it.
+- The Inlet-Vane part looks ragged on one side. Check whether that's a cutaway in the original.
+- Turbine heat: the sim runs turbine inlet temperature up to about 1,370–1,570 K. Uncooled Inconel small blades are only good to about 1,200–1,250 K. Plan for blade cooling, a better alloy, or a temperature limit.
+
+
+Suggested order
+
+1. Turbine roots and retaining plates first, because the turbine has the highest load and heat.
+2. Compressor roots and retaining plates.
+3. Injectors built into the combustor casing.
+4. Split the bypass tubes and guide vanes out of the main casing.

@@ -12,6 +12,8 @@ You can look at the engine and each of its parts in 3D right here on GitHub. Cli
 - [The whole engine, assembled](Parts/000%20Full-Assembly.stl) is a lighter viewing copy of the full assembly.
 - [Download all the parts as one zip](Hardware/assembly/current_engine_parts.zip) (26 MB).
 
+**Planned improvements:** see [IMPROVEMENTS.txt](IMPROVEMENTS.txt) (blade roots and retaining plates, injectors built into the casing).
+
 ## Listen
 
 [Play Beethoven, Symphony No. 8, first movement](https://rushgrok.github.io/JetEngineDesignProjectOpenSource/)
