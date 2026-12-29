@@ -384,6 +384,31 @@
   .valve-track { width:15px; height:9px; box-sizing:border-box; border-width:1px; }
   .valve-track i { top:1.5px; left:1px; width:4px; height:4px; }
   .bleed-valve.open .valve-track i { left:8px; background:#047857; }
+
+  .power-lever-panel { grid-column:1 / -1; display:flex; align-items:center; gap:12px; padding:6px 12px; margin-bottom:6px; border:2px solid #25364b; border-radius:10px; background:linear-gradient(120deg,#273445,#465569); color:#fff; box-sizing:border-box; }
+  .lever-track { position:relative; width:112px; height:128px; flex:none; margin:0; }
+  #power-lever { position:absolute; width:124px; height:38px; left:32px; top:64px; transform:translate(-50%,-50%) rotate(-90deg); margin:0; appearance:none; -webkit-appearance:none; background:transparent; cursor:grab; z-index:2; touch-action:none; }
+  #power-lever::-webkit-slider-runnable-track { height:10px; border-radius:8px; background:linear-gradient(90deg,#111827 0 75%,#ea7a25 75% 100%); border:1px solid #cbd5e1; box-shadow:inset 0 2px 4px #000; }
+  #power-lever::-moz-range-track { height:10px; border-radius:8px; background:linear-gradient(90deg,#111827 0 75%,#ea7a25 75% 100%); }
+  #power-lever::-webkit-slider-thumb { -webkit-appearance:none; width:25px; height:42px; margin-top:-17px; border-radius:6px; border:2px solid #f8fafc; background:repeating-linear-gradient(90deg,#cfd4d8 0 3px,#8b96a3 3px 5px); box-shadow:0 2px 5px rgba(0,0,0,.65); }
+  #power-lever::-moz-range-thumb { width:25px; height:42px; border-radius:6px; border:2px solid #f8fafc; background:#b8c0c8; }
+  .lever-marks { position:absolute; inset:0; pointer-events:none; }
+  .lever-marks span { position:absolute; left:60px; top:calc(115px - var(--p) * 1.02px); transform:translateY(-50%); font-size:10px; line-height:11px; font-weight:700; }
+  .lever-marks .lever-ab { color:#fdba74; }
+  .lever-marks .lever-ab::before { content:""; position:absolute; left:-53px; top:4px; width:49px; border-top:2px solid #fdba74; }
+  .lever-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; }
+  .lever-heading { display:flex; justify-content:space-between; align-items:center; font-size:17px; font-weight:750; }
+  .lever-heading strong { font-size:27px; font-variant-numeric:tabular-nums; }
+  #pilot-mode { align-self:flex-start; padding:5px 12px; border:1px solid #d1d5db; border-radius:999px; background:#e6e0d2; color:#172033; font-weight:750; cursor:pointer; }
+  #pilot-mode[aria-checked=true] { background:#34d399; border-color:#a7f3d0; color:#062e23; }
+  #power-lever-state { font-size:12px; font-weight:700; color:#e5e7eb; min-height:14px; }
+  .lever-shortcuts { display:flex; gap:5px; }
+  .lever-shortcuts button { flex:1; padding:4px 5px; border-radius:5px; border:1px solid #94a3b8; background:#334155; color:white; font-size:11px; cursor:pointer; }
+  .pilot-locked { opacity:.48; pointer-events:none; }
+  #power-lever:disabled, .lever-shortcuts button:disabled { opacity:.45; cursor:default; }
+  @media (min-width:901px) { .power-lever-panel { margin-bottom:0; } }
+  .power-lever-panel .fuel-mode-bar { margin:0; }
+  .power-lever-panel .fuel-mode-bar b { color:#fff; }
 </style>
 </head>
 <body>
@@ -427,6 +452,28 @@
 <main>
   <div class="layout">
     <section class="card">
+      <div class="power-lever-panel" id="power-lever-panel">
+        <div class="lever-track">
+          <input id="power-lever" type="range" min="0" max="100" step="1" value="0" aria-label="Power lever" aria-orientation="vertical">
+          <div class="lever-marks" aria-hidden="true">
+            <span style="--p:100">100</span>
+            <span class="lever-ab" style="--p:75">AB</span>
+            <span style="--p:50">50</span>
+            <span style="--p:25">25</span>
+            <span style="--p:0">0</span>
+          </div>
+        </div>
+        <div class="lever-info">
+          <div class="lever-heading"><label for="power-lever">Power lever</label><strong id="power-lever-val">0%</strong></div>
+          <button type="button" id="pilot-mode" role="switch" aria-checked="true">Pilot lever ON</button>
+          <div id="power-lever-state">OFF</div>
+          <div class="lever-shortcuts">
+            <button type="button" data-lever="0">Off</button>
+            <button type="button" data-lever="75">Max dry</button>
+            <button type="button" data-lever="100">Full AB</button>
+          </div>
+        </div>
+      </div>
       <div class="fuel-mode-bar" role="group" aria-label="Fuel schedule">
         <b>Fuel</b>
         <button type="button" id="fuel-track" aria-pressed="true">Track airflow</button>
@@ -1476,6 +1523,10 @@ async function run() {
 }
 function schedule() {
   if (startupRunning) return;
+  if (typeof pilotMode !== "undefined" && pilotMode) {
+    if (!flightMode) { clearTimeout(timer); pilotSolve(); }
+    return;
+  }
   clearTimeout(timer);
   timer = setTimeout(() => run().catch(err => { $("status").textContent = String(err); }), 40);
 }
@@ -1967,6 +2018,7 @@ async function flightStep() {
     $("flight_speed_m_s").value = v.toFixed(2);
     recordFlight(v);
     updateFlightReadout(v);
+    if(pilotMode) applyPilotSettings();
   } catch (err) {
     $("status").textContent = String(err);
   } finally {
@@ -2009,6 +2061,221 @@ $("flight_speed_m_s").addEventListener("input", () => {
 });
 
 buildDials();
+
+// Pilot power lever. Stator angles and bleed were precomputed offline.
+const PILOT_DRY = [[0, 0.0, 0.0, 0.0, 0.0, 0.0, 0], [8, 0.0, 0.0, 0.0, 0.0, 0.0, 0], [15, 0.0, 0.0, 0.0, 0.0, 0.0, 5.0], [30, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0], [50, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0], [75, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0], [100, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0]];
+const PILOT_AB = [[0, 0.0, 0.0, 0.0, 0.0, 0.0, 10], [50, 0.0, 0.0, 0.0, 0.0, 0.0, 0], [100, 0.0, 0.0, 0.0, 0.0, 0.0, 0]];
+let pilotMode = true;
+let pilotMain = 0, pilotAB = 0;
+let pilotTimer = null, pilotLast = null, pilotABReadyAt = null;
+let pilotSolveBusy = false, pilotSolveDirty = false;
+
+function pilotLookup(table, x) {
+  if (x <= table[0][0]) return table[0].slice(1, 6);
+  for (let i = 1; i < table.length; i++) {
+    if (x <= table[i][0]) {
+      const a = table[i-1], b = table[i];
+      // Keep the full-power optimum exact and switch bleed at discrete rows.
+      const t = (x-a[0])/(b[0]-a[0]);
+      return a.slice(1,6).map((v,j)=>v+(b[j+1]-v)*t);
+    }
+  }
+  return table[table.length-1].slice(1,6);
+}
+function pilotBleed(table,x) {
+  if (pilotMain <= 0) return 0;
+  let nearest=table[0];
+  for (const row of table) if (Math.abs(x-row[0]) < Math.abs(x-nearest[0])) nearest=row;
+  return nearest[6];
+}
+
+async function pilotSolve() {
+  pilotSolveDirty=true;
+  if(pilotSolveBusy) return;
+  pilotSolveBusy=true;
+  try {
+    while(pilotSolveDirty) {
+      pilotSolveDirty=false;
+      await solverReady;
+      if(flightMode) break;
+      const t0=performance.now();
+      const data=await solveRequest(payload());
+      data._ms=performance.now()-t0;
+      render(data);
+    }
+  } catch(err) { $("status").textContent=String(err); }
+  finally { pilotSolveBusy=false; }
+}
+
+function applyPilotSettings() {
+  const main=Math.round(pilotMain*10)/10;
+  const ab=Math.round(pilotAB*10)/10;
+  if(Number($("throttle").value)!==main || !pilotTimer) setThrottle(main);
+  else if($("throttle-val").textContent!==main+"%") setThrottle(main);
+  if(Number($("ab").value)!==ab || $("ab-val").textContent!==ab+"%") setAbThrottle(ab);
+  ignition=pilotAB>0;
+  nozzleManual=false;
+  if($("nozzle-mode").textContent!=="AUTO") $("nozzle-mode").textContent="AUTO";
+  $("nozzle-mode").classList.remove("manual");
+  let angles=pilotLookup(PILOT_DRY,pilotMain);
+  let bleed=pilotBleed(PILOT_DRY,pilotMain);
+  if(ignition) {
+    const wet=pilotLookup(PILOT_AB,pilotAB);
+    const t=pilotAB/100;
+    angles=angles.map((v,i)=>v+(wet[i]-v)*t);
+    bleed=pilotBleed(PILOT_AB,pilotAB);
+  }
+  // At high dry throttle and forward speed, closing the bleed gives more thrust.
+  const speed=Math.max(0,num("flight_speed_m_s"));
+  if(!ignition && ((pilotMain>=87.5 && speed>=20) || (pilotMain>=72.5 && pilotMain<87.5 && speed>=80))) bleed=0;
+  angles.forEach((a,i)=>{
+    a=Math.round(a*2)/2;
+    if(vanes[i]!==a) setVaneAngle(i,a);
+  });
+  if(Number($("bleed").value)!==bleed || bleedOverboard) {
+    $("bleed").value=String(bleed);
+    $("bleed-num").value=String(bleed);
+    $("bleed-val").textContent=bleed+"%";
+    if(bleed>0) lastBleedPercent=bleed;
+    bleedOverboard=false;
+    $("bleed-return").setAttribute("aria-pressed","true");
+    $("bleed-overboard").setAttribute("aria-pressed","false");
+    syncBleedValve();
+  }
+  const state=pilotMain<=0?"OFF":ignition?"AFTERBURNER":pilotMain>=100?"MAX DRY":"MAIN";
+  setText("power-lever-state",state);
+}
+
+function pilotTargets() {
+  const l=Number($("power-lever").value);
+  return {main:Math.min(100,l/75*100),ab:Math.max(0,(l-75)/25*100)};
+}
+function approach(v,target,step) {
+  return v<target?Math.min(target,v+step):Math.max(target,v-step);
+}
+function pilotTick() {
+  if(!pilotMode){stopPilotRamp();return;}
+  const now=performance.now();
+  const dt=pilotLast===null?0:Math.max(0,(now-pilotLast)/1000);
+  pilotLast=now;
+  const target=pilotTargets();
+  const before=pilotMain+"/"+pilotAB;
+  if(target.ab<=0 && pilotAB>0) pilotAB=approach(pilotAB,0,100*dt);
+  // Shut the afterburner before bringing the main throttle back.
+  if(pilotAB>0 && target.main<100) {
+    pilotAB=approach(pilotAB,0,100*dt);
+  } else if(dt>0) {
+    pilotMain=approach(pilotMain,target.main,50*dt);
+  }
+  if(target.ab>0 && pilotMain>=99.999) {
+    if(pilotABReadyAt===null) pilotABReadyAt=now;
+    if(now-pilotABReadyAt>=350) {
+      if(pilotAB===0) showIgnitionFlash();
+      pilotAB=approach(pilotAB,target.ab,100*dt);
+    }
+  } else if(target.ab<=0) {
+    pilotABReadyAt=null;
+  }
+  applyPilotSettings();
+  if(pilotMain===0 && before!=="0/0") { drawBeads(); stopAfterburnerSound(); }
+  if(before!==pilotMain+"/"+pilotAB && !flightMode) pilotSolve();
+  if(pilotMain===target.main && pilotAB===target.ab) {
+    stopPilotRamp();
+    if(!flightMode) pilotSolve();
+  }
+}
+function stopPilotRamp() {
+  if(pilotTimer!==null) clearInterval(pilotTimer);
+  pilotTimer=null;pilotLast=null;
+}
+function startPilotRamp() {
+  if(pilotTimer!==null) return;
+  pilotLast=performance.now();
+  pilotTimer=setInterval(pilotTick,30);
+}
+function setPilotLever(value,user=true) {
+  const previous=Number($("power-lever").value);
+  value=Math.max(0,Math.min(100,Math.round(Number(value)||0)));
+  $("power-lever").value=String(value);
+  setText("power-lever-val",value+"%");
+  if(!pilotMode)return;
+  cancelStartup();
+  if(user && value>0 && (previous===0 || pilotMain===0) && !flightMode) setFlightMode(true);
+  startPilotRamp();
+}
+
+function syncPilotMode() {
+  $("pilot-mode").setAttribute("aria-checked",String(pilotMode));
+  setText("pilot-mode",pilotMode?"Pilot lever ON":"Pilot lever OFF");
+  $("power-lever").disabled=!pilotMode;
+  document.querySelectorAll(".lever-shortcuts button").forEach(b=>b.disabled=!pilotMode);
+  const ids=["throttle","ab","ignition","nozzle","nozzle-auto","bleed","bleed-num","bleed-return","bleed-overboard","bleed-valve","fuel-fixed"];
+  ids.forEach(id=>{
+    const e=$(id);
+    if(e){e.disabled=pilotMode;e.classList.toggle("pilot-locked",pilotMode);}
+  });
+  document.querySelectorAll("#dials input").forEach(e=>e.disabled=pilotMode);
+  $("dials").classList.toggle("pilot-locked",pilotMode);
+}
+
+$("power-lever").addEventListener("input",()=>{
+  // A small physical-style detent: snap to 75 when passing close to it.
+  const e=$("power-lever");
+  let v=Number(e.value);
+  if(Math.abs(v-75)<=1) v=75;
+  const prev=Number(e.dataset.previous||0);
+  e.value=String(prev);
+  setPilotLever(v,true);
+  e.dataset.previous=String(v);
+});
+document.querySelectorAll(".lever-shortcuts button").forEach(b=>b.addEventListener("click",()=>setPilotLever(Number(b.dataset.lever),true)));
+
+new MutationObserver(()=>{ $("power-lever").dataset.previous=$("power-lever").value; }).observe($("power-lever-val"),{childList:true,characterData:true,subtree:true});
+
+$("pilot-mode").addEventListener("click",()=>{
+  cancelStartup();
+  pilotMode=!pilotMode;
+  stopPilotRamp();
+  if(pilotMode) {
+    pilotMain=Number($("throttle").value);
+    pilotAB=ignition?Number($("ab").value):0;
+    pilotABReadyAt=pilotAB>0?performance.now()-350:null;
+    fuelMode="track";syncFuelControls();
+    const l=pilotAB>0?75+pilotAB*.25:pilotMain*.75;
+    setPilotLever(l,false);
+    applyPilotSettings();
+    if(!flightMode)pilotSolve();
+  } else {
+    setText("power-lever-state","MANUAL");
+    // Persist any final current values for manual operation.
+    setThrottle(Number($("throttle").value));
+  }
+  syncPilotMode();
+});
+
+$("startup").addEventListener("click",e=>{
+  if(!pilotMode)return;
+  e.stopImmediatePropagation();
+  setPilotLever(100,true);
+},true);
+$("dials").addEventListener("wheel",e=>{
+  if(!pilotMode)return;
+  if(e.target instanceof HTMLCanvasElement){e.preventDefault();e.stopImmediatePropagation();}
+},true);
+
+if(hash.has("throttle")) {
+  const m=Number($("throttle").value);
+  const ab=ignition?Number($("ab").value):0;
+  pilotMain=m;pilotAB=ab;
+  pilotABReadyAt=ab>0?performance.now()-350:null;
+  setPilotLever(ab>0?75+ab*.25:m*.75,false);
+  stopPilotRamp();
+  pilotMain=m;pilotAB=ab;
+  applyPilotSettings();
+}
+syncPilotMode();
+
+$("power-lever-panel").querySelector(".lever-info").appendChild(document.querySelector(".fuel-mode-bar"));
 solverReady = initSolver();
 run();
 
