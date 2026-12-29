@@ -721,7 +721,33 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
         double m = 0.08 * std::pow(14.0 / 0.08, t);
         auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
         if (!res.ok) {
-            if (have_prev) break;
+            if (have_prev) {
+                // The next sample is past a flow limit (for example a turbine NGV choke).
+                // The mass-flow root can sit between the last feasible sample and that limit,
+                // where the coarse scan never lands. Walk up to the edge of the feasible
+                // region and see whether the nozzle residual changes sign before the limit.
+                double good_m = prev_m;
+                double bad_m = m;
+                MarchOut edge;
+                for (int k = 0; k < 40; ++k) {
+                    double mid = 0.5 * (good_m + bad_m);
+                    auto trial = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
+                    if (trial.ok) { good_m = mid; edge = trial; }
+                    else bad_m = mid;
+                }
+                if (edge.ok) {
+                    double f_edge = edge.nozzle_mass_flow - edge.exit_mass;
+                    if (std::abs(f_edge) / std::max(edge.exit_mass, 1.0e-6) < 1.0e-5) {
+                        return edge;
+                    }
+                    if ((prev_f <= 0.0 && f_edge >= 0.0) || (prev_f >= 0.0 && f_edge <= 0.0)) {
+                        lo_m = prev_m; lo_f = prev_f;
+                        hi_m = good_m;
+                        bracketed = true;
+                    }
+                }
+                break;
+            }
             continue;
         }
         double f = res.nozzle_mass_flow - res.exit_mass;
