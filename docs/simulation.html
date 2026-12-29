@@ -206,6 +206,39 @@
     .volume-control input { width:65px; }
     .audio button { padding:6px 9px; }
   }
+  /* Darker warm vanilla-grey theme */
+  :root { --bg:#cfc8b8; --panel:#ddd6c6; --line:#a69e8c; --text:#111827; --muted:#2f3743; }
+  header.sticky { background:rgba(221,214,198,.97); }
+  .audio button, .pill, .toggle, .pill { background:#e6e0d2; color:var(--text); }
+  .pill { border-color:#a69e8c; }
+  .pill span { color:#1c2738; }
+  .dial, .metric { background:#ddd6c6; }
+  th, td { border-bottom-color:#b5ac99; }
+  #engine-stage { background:var(--panel); }
+  .chip, .chip { background:#e6e0d2; border-color:#a69e8c; }
+  .control-help, .ticks, .notes, .status { color:#1f2937; }
+  .throttle-panel { background:#c9c5b8; border-color:#4f79a8; }
+  .throttle-panel h2, .throttle-panel .control-heading strong { color:#0d3668; }
+  .afterburner-panel { background:#d0c1aa; border-color:#c77735; }
+  .afterburner-panel h2 { color:#7a290c; }
+  .startup-panel { background:#c4c6b3; border-color:#3f8a68; }
+  .startup-panel h2, .startup-step { color:#044a37; }
+  .nozzle-panel { background:#c4bdad; border-color:#5f625f; }
+  .bleed-panel { background:#c1c5b5; border-color:#1d766e; }
+  .bleed-panel h2 { color:#0c4743; }
+  .bleed-row input[type=number] { background:#e6e0d2; color:var(--text); border-color:#7f9f91; }
+  .flight-panel { background:#c7c3ba; border-color:#5553a8; }
+  .flight-panel h2 { color:#2d287f; }
+  .flight-panel .pill { background:#e0d9ca; }
+  #ignition, #startup { background:#e6e0d2; }
+  .nozzle-mode, #nozzle-auto, .ab-state, .flight-state { background:#e6e0d2; }
+  .nozzle-mode.manual { background:#d6cdb9; }
+  .bleed-dest button:not([aria-pressed=true]), #flight-toggle:not([aria-pressed=true]), #flight-reset { background:#e6e0d2; }
+  .flight-readout { background:#c7c3ba; border-color:#a69e8c; }
+  #flight-trace { background:#ddd6c6; border-color:#a69e8c; }
+  #bead-tip { background:#e6e0d2; color:var(--text); }
+  .lit { background:#d9bd9e !important; }
+  .armed { background:#d6cb9f !important; }
 </style>
 </head>
 <body>
