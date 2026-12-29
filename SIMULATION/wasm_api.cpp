@@ -42,6 +42,20 @@ bool extract_bool(const std::string& json, const std::string& key, bool& out) {
     return false;
 }
 
+bool extract_string(const std::string& json, const std::string& key, std::string& out) {
+    std::string pat = "\"" + key + "\"";
+    size_t pos = json.find(pat);
+    if (pos == std::string::npos) return false;
+    pos = json.find(':', pos + pat.size());
+    if (pos == std::string::npos) return false;
+    pos = json.find('"', pos + 1);
+    if (pos == std::string::npos) return false;
+    size_t end = json.find('"', pos + 1);
+    if (end == std::string::npos) return false;
+    out = json.substr(pos + 1, end - pos - 1);
+    return true;
+}
+
 bool extract_vanes(const std::string& json, std::array<double, 5>& out) {
     std::string pat = "\"vanes\"";
     size_t pos = json.find(pat);
@@ -77,6 +91,13 @@ turbojet::SimInput parse_sim_input(const std::string& body) {
     extract_number(body, "ab_throttle", in.ab_throttle_pct);
     extract_bool(body, "nozzle_manual", in.nozzle_manual);
     extract_number(body, "nozzle_area_mm2", in.nozzle_area_mm2);
+    if (!extract_number(body, "bleed_fraction", in.bleed_fraction)) {
+        double pct = 0.0;
+        if (extract_number(body, "bleed_pct", pct)) in.bleed_fraction = pct / 100.0;
+    }
+    extract_bool(body, "bleed_overboard", in.bleed_overboard);
+    std::string dest;
+    if (extract_string(body, "bleed_destination", dest)) in.bleed_overboard = (dest == "overboard");
 
     auto& a = in.assumptions;
     extract_number(body, "ambient_temperature_k", a.ambient_temperature_k);

@@ -56,6 +56,10 @@ struct SimInput {
     double ab_throttle_pct = 0.0;              // 0..100
     bool nozzle_manual = false;                // false keeps the dry/AB area schedule
     double nozzle_area_mm2 = 0.0;              // used only when nozzle_manual is true
+    // Compressor bleed taken after the stage-2 stator exit. Fraction of the inlet core flow, 0..0.20.
+    double bleed_fraction = 0.0;
+    // false: bled air returns ahead of the afterburner (J58 style). true: bled air is dumped overboard.
+    bool bleed_overboard = false;
     Assumptions assumptions;
 };
 
@@ -112,6 +116,13 @@ struct SimResult {
 
     double compressor_power_w = 0.0;
     double turbine_power_w = 0.0;
+
+    double bleed_fraction = 0.0;
+    double bleed_mass_flow_kg_s = 0.0;
+    bool bleed_overboard = false;
+    double bleed_tt_k = 0.0;   // stage-2 stator exit total temperature of the bled air
+    double bleed_pt_kpa = 0.0; // stage-2 stator exit total pressure of the bled air
+    double core_mass_flow_kg_s = 0.0; // flow through stages 3-5 (inlet flow minus bleed)
 
     double mass_residual = 0.0;
     double energy_residual = 0.0;

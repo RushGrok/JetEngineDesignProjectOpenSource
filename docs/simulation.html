@@ -138,6 +138,14 @@
   #nozzle { accent-color:#334155; }
   .nozzle-mode { font-size:11px; font-weight:750; border-radius:999px; padding:3px 8px; background:#fff; border:1px solid #94a3b8; color:#334155; }
   .nozzle-mode.manual { background:#e2e8f0; border-color:#334155; }
+  .bleed-panel { background:#f0fdfa; border-color:#0d9488; }
+  .bleed-panel h2 { color:#115e59; }
+  .bleed-row { display:flex; align-items:center; gap:8px; }
+  .bleed-row input[type=range] { flex:1; accent-color:#0d9488; }
+  .bleed-row input[type=number] { width:64px; padding:5px 6px; border:1px solid #5eead4; border-radius:6px; font-size:13px; }
+  .bleed-dest { display:flex; gap:8px; margin-top:8px; }
+  .bleed-dest button { flex:1; padding:8px 6px; font-size:12px; font-weight:750; border:1px solid #0f766e; background:#fff; color:#115e59; border-radius:8px; cursor:pointer; }
+  .bleed-dest button[aria-pressed=true] { background:#0f766e; color:#fff; }
   #nozzle-auto { width:100%; margin-top:8px; padding:8px 12px; font-size:13px; font-weight:700; border:1px solid #64748b; background:#fff; color:#1e293b; }
   .flight-panel { background:#eef2ff; border-color:#6366f1; }
   .flight-panel h2 { color:#3730a3; }
@@ -268,6 +276,21 @@
         <label class="pill"><span>Drag area CdA</span><input id="drag_cda_m2" inputmode="decimal" value="0.020"><em>m²</em></label>
         <p class="control-help">Drag = ½·ρ·V²·CdA·rise(M). Transonic drag rise multiplies CdA: 1.0 below Mach 0.8, ramping to 2.5 at Mach 1.05, then easing to 2.0 by Mach 1.5 and staying there.</p>
       </div>
+      <div class="control-panel bleed-panel">
+        <div class="control-heading"><h2><label for="bleed">Compressor bleed (after stage 2)</label></h2><strong id="bleed-val">0%</strong></div>
+        <p class="control-help">Bleeds a share of the core flow right after the stage-2 stator. Stages 1–2 pass the full flow; stages 3–5, the combustor, and the turbine see the rest.</p>
+        <div class="bleed-row">
+          <input id="bleed" type="range" min="0" max="20" step="0.5" value="0" aria-label="Compressor bleed fraction after stage 2, percent">
+          <input id="bleed-num" type="number" min="0" max="20" step="0.5" value="0" aria-label="Compressor bleed percent">
+          <span>%</span>
+        </div>
+        <div class="ticks"><span>0%</span><span>5%</span><span>10%</span><span>15%</span><span>20%</span></div>
+        <div class="bleed-dest" role="group" aria-label="Bleed destination">
+          <button id="bleed-return" type="button" aria-pressed="true">Return ahead of afterburner</button>
+          <button id="bleed-overboard" type="button" aria-pressed="false">Overboard dump</button>
+        </div>
+        <p class="control-help" id="bleed-dest-help">Return: bled air, at stage-2 exit temperature and pressure, mixes back in after the rear diffuser, ahead of the afterburner.</p>
+      </div>
       <h2>Inputs</h2>
       <label class="pill"><span>Ambient temperature</span><input id="ambient_temperature_k" inputmode="decimal" value="277.7"><em>K</em></label>
       <label class="pill"><span>Ambient pressure</span><input id="ambient_pressure_pa" inputmode="decimal" value="83428"><em>Pa</em></label>
@@ -322,6 +345,7 @@ let timer = null;
 let wasmModule = null;
 let solverReady = null;
 let nozzleManual = false;
+let bleedOverboard = false;
 let startupRunning = false;
 let startupToken = 0;
 
@@ -399,6 +423,8 @@ function payload() {
     ab_throttle_pct: Number($("ab").value),
     nozzle_manual: nozzleManual,
     nozzle_area_mm2: nozzleManual ? Number($("nozzle").value) : 0,
+    bleed_fraction: Math.max(0, Math.min(20, num("bleed"))) / 100,
+    bleed_overboard: bleedOverboard,
     ambient_temperature_k: num("ambient_temperature_k"),
     ambient_pressure_pa: num("ambient_pressure_pa"),
     flight_speed_m_s: num("flight_speed_m_s"),
@@ -862,6 +888,7 @@ function render(data) {
   const metrics = [
     ["RPM", fmt(data.rpm, 0)],
     ["Air flow", fmt(data.air_mass_flow_kg_s, 2) + " kg/s"],
+    ["Bleed flow", fmt(data.bleed_mass_flow_kg_s || 0, 3) + " kg/s"],
     ["Fuel", fmt(data.main_fuel_flow_kg_s, 3) + " kg/s"],
     ["AB fuel", fmt(data.ab_fuel_flow_kg_s, 3) + " kg/s"],
     ["OPR", fmt(data.opr, 2)],
@@ -1080,6 +1107,29 @@ Object.keys(decimals).forEach(id => {
   el.addEventListener("input", schedule);
   el.addEventListener("blur", tidy);
 });
+function setBleed(v, fromNum) {
+  v = Number(v);
+  if (!Number.isFinite(v)) v = 0;
+  v = Math.max(0, Math.min(20, v));
+  $("bleed").value = String(v);
+  if (!fromNum || document.activeElement !== $("bleed-num")) $("bleed-num").value = String(v);
+  $("bleed-val").textContent = (Math.round(v * 10) / 10) + "%";
+  schedule();
+}
+$("bleed").addEventListener("input", () => { cancelStartup(); setBleed($("bleed").value, false); });
+$("bleed-num").addEventListener("input", () => { cancelStartup(); setBleed($("bleed-num").value, true); });
+$("bleed-num").addEventListener("change", () => { $("bleed-num").value = $("bleed").value; });
+function setBleedDest(overboard) {
+  bleedOverboard = overboard;
+  $("bleed-return").setAttribute("aria-pressed", String(!overboard));
+  $("bleed-overboard").setAttribute("aria-pressed", String(overboard));
+  $("bleed-dest-help").textContent = overboard
+    ? "Overboard dump: bled air leaves the engine. Its ram drag is counted, because ram drag uses the full inlet flow, and it adds no thrust."
+    : "Return: bled air, at stage-2 exit temperature and pressure, mixes back in after the rear diffuser, ahead of the afterburner.";
+  schedule();
+}
+$("bleed-return").addEventListener("click", () => { cancelStartup(); setBleedDest(false); });
+$("bleed-overboard").addEventListener("click", () => { cancelStartup(); setBleedDest(true); });
 $("ignition").addEventListener("click", () => { cancelStartup(); ignition = !ignition; schedule(); });
 $("startup").addEventListener("click", () => { runStartup().catch(err => { $("status").textContent = String(err); cancelStartup(); }); });
 $("nozzle").addEventListener("input", () => {
@@ -1378,6 +1428,7 @@ solverReady.then(() => specRequest()).then(spec => {
     + "<li>Turbine nozzle guides are modeled across the full annulus. The display CAD leaves the passage inside the 66 mm guide radius open.</li>"
     + "<li>Afterburner heat is added only when ignition is on and AB fuel is above zero. Fuel beyond stoichiometric does not add heat.</li>"
     + "<li>100% throttle with the afterburner lit at Mach 1.5 (501 m/s) finds a steady shaft balance, with the nozzle choked at exit Mach 1.00.</li>"
+    + "<li>Compressor bleed (after stage 2): a fraction b (0–20%) of the inlet flow is taken right after the stage-2 stator. Stages 1–2 compress the full flow; stages 3–5, the combustor, and the turbine pass (1 − b), and compressor work and the shaft balance use those flows. Return ahead of the afterburner mixes the bled air, at its stage-2 exit total temperature and pressure, back in after the rear diffuser: mass and enthalpy are conserved, and the mixed total pressure is the mass-flow-weighted average with no extra mixing loss. Overboard dump sends the bled air out of the engine; ram drag still counts the full inlet flow, and the dumped air adds no thrust. At 0% bleed the results are unchanged.</li>"
     + "<li>The nozzle slider can override throat area from 8000 to 22000 mm². Automatic mode still uses 13,685 mm² dry and opens toward 19,113 mm² as afterburner fuel rises.</li>";
 }).catch(() => {});
 run();

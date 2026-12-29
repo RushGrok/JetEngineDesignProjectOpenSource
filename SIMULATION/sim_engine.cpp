@@ -396,13 +396,20 @@ struct MarchOut {
     double mass_residual = 0.0;
     double energy_residual = 0.0;
     double shaft_residual = 0.0;
+    double bleed_mass = 0.0;
+    double bleed_tt = 0.0;
+    double bleed_pt = 0.0;
+    double core_mass = 0.0;
     std::vector<std::string> warnings;
 };
 
 MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
                double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
-               const Assumptions& a, double nozzle_area_override_mm2 = 0.0) {
+               const Assumptions& a, double nozzle_area_override_mm2 = 0.0,
+               double bleed_fraction = 0.0, bool bleed_overboard = false) {
     MarchOut out;
+    const double bleed_b = clamp_val(bleed_fraction, 0.0, 0.20);
+    const bool bleed_on = bleed_b > 0.0;
     Gas cold(a.cp_cold_j_kgk, a.gamma_cold);
     Gas hot(a.cp_hot_j_kgk, a.gamma_hot);
 
@@ -449,11 +456,19 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 
     double compressor_power = 0.0;
     double max_rotor_mach = 0.0;
+    // Bleed: stages 1-2 pass the full inlet flow. After the stage-2 stator exit a fraction
+    // bleed_b is removed, so stages 3-5 (and everything downstream to the turbine exit) see
+    // row_mass = (1 - bleed_b) * mass_flow.
+    double row_mass = mass_flow;
+    double bleed_mass = 0.0;
+    double bleed_tt = 0.0;
+    double bleed_pt = 0.0;
+    double compressor_power_core = 0.0; // work done on the air that stays in the core
     for (int i = 0; i < 5; ++i) {
         const auto& rrow = kCompRotor[i];
         const auto& srow = kCompStator[i];
         double r_area = mm2_to_m2(rrow.area_mm2);
-        auto rin = flow_state(tt, pt, mass_flow, r_area, ctheta, cold);
+        auto rin = flow_state(tt, pt, row_mass, r_area, ctheta, cold);
         if (!rin) { out.reason = "compressor rotor " + std::to_string(i + 1) + " choked"; return out; }
 
         MetalAngles rm = row_metal(rrow.hub_mm, rrow.tip_mm, rrow.scale);
@@ -481,7 +496,7 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
             if (tt_out <= 80.0) { out.reason = "compressor stage temperature invalid"; return out; }
             auto pt_try = compressor_pressure(pt, tt, tt_out, eta_stage, cold);
             if (!pt_try) { out.reason = "compressor pressure update failed"; return out; }
-            auto ex = flow_state(tt_out, *pt_try, mass_flow, r_area, ctheta_out, cold);
+            auto ex = flow_state(tt_out, *pt_try, row_mass, r_area, ctheta_out, cold);
             if (!ex) { out.reason = "compressor rotor exit choked"; return out; }
             if (std::abs(ex->axial - axial) < 0.004 * std::max(axial, 1.0)) {
                 axial = ex->axial;
@@ -494,12 +509,16 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         }
         if (!settled) { out.reason = "compressor velocity triangle did not settle"; return out; }
 
-        compressor_power += mass_flow * u * (ctheta_out - ctheta);
+        double stage_power = row_mass * u * (ctheta_out - ctheta);
+        compressor_power += stage_power;
+        // Stages 1-2 work on the full flow, but only the (1 - b) share that continues
+        // carries that work into the core; stages 3-5 work only on the remaining core flow.
+        compressor_power_core += (i < 2) ? (1.0 - bleed_b) * stage_power : stage_power;
         tt = tt_out;
         pt = pt_out_val;
         ctheta = ctheta_out;
 
-        auto rout = flow_state(tt, pt, mass_flow, r_area, ctheta, cold);
+        auto rout = flow_state(tt, pt, row_mass, r_area, ctheta, cold);
         if (!rout) { out.reason = "compressor rotor exit choked"; return out; }
         max_rotor_mach = std::max(max_rotor_mach, rout->mach);
 
@@ -507,7 +526,7 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
             "c" + std::to_string(i + 1) + "_rotor",
             "Comp R" + std::to_string(i + 1), "comp",
             rrow.z_mm, true, rpm,
-            tt, rout->ts, pt, rout->ps, mass_flow, rout->speed, rout->mach,
+            tt, rout->ts, pt, rout->ps, row_mass, rout->speed, rout->mach,
             true, incidence));
 
         // Variable Stator i: 0 deg = axial straightening; delta (-20..+20 deg) sets exit swirl
@@ -517,7 +536,7 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         double extra_loss = 0.00012 * vane_delta * vane_delta;
         pt *= (1.0 - clamp_val(stator_loss + extra_loss, 0.0, 0.45));
 
-        auto sout = flow_at_angle(tt, pt, mass_flow, mm2_to_m2(srow.area_mm2), stator_exit_angle, cold);
+        auto sout = flow_at_angle(tt, pt, row_mass, mm2_to_m2(srow.area_mm2), stator_exit_angle, cold);
         if (!sout) { out.reason = "compressor stator " + std::to_string(i + 1) + " choked"; return out; }
         ctheta = sout->ctheta;
         max_rotor_mach = std::max(max_rotor_mach, sout->mach);
@@ -526,17 +545,27 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
             "c" + std::to_string(i + 1) + "_stator",
             "Stator " + std::to_string(i + 1), "comp",
             srow.z_mm, false, rpm,
-            tt, sout->ts, pt, sout->ps, mass_flow, sout->speed, sout->mach));
+            tt, sout->ts, pt, sout->ps, row_mass, sout->speed, sout->mach));
+
+        if (i == 1 && bleed_on) {
+            // Bleed port right after the stage-2 stator exit. Bled air keeps the stage-2
+            // exit total temperature and total pressure (no bleed-duct loss modeled).
+            bleed_tt = tt;
+            bleed_pt = pt;
+            bleed_mass = bleed_b * mass_flow;
+            row_mass = mass_flow - bleed_mass;
+        }
     }
     if (compressor_power <= 0.0) { out.reason = "compressor work not positive"; return out; }
 
     out.opr = pt / std::max(pt_inlet_face, 1.0);
 
-    double hot_mass = mass_flow + main_fuel;
+    const double core_mass = row_mass; // inlet flow minus bleed (== mass_flow when bleed is 0)
+    double hot_mass = core_mass + main_fuel;
     // Enthalpy balance referenced to 298.15 K, so the cold-air / hot-gas cp change does not
     // create a spurious temperature jump.
     constexpr double kTref = 298.15;
-    double tt4 = kTref + (mass_flow * cold.cp * (tt - kTref) + main_fuel * eta_b * a.fuel_lhv_j_kg) / (hot_mass * hot.cp);
+    double tt4 = kTref + (core_mass * cold.cp * (tt - kTref) + main_fuel * eta_b * a.fuel_lhv_j_kg) / (hot_mass * hot.cp);
     if (tt4 <= 150.0 || !std::isfinite(tt4)) { out.reason = "combustor temperature invalid"; return out; }
     pt *= (1.0 - clamp_val(a.combustor_total_pressure_loss, 0.0, 0.45));
     tt = tt4;
@@ -619,6 +648,19 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         "rear_diffuser", "Rear Diffuser", "rear_diff", 483.3, false, rpm,
         tt, rdiff_flow->ts, pt, rdiff_flow->ps, hot_mass, rdiff_flow->speed, rdiff_flow->mach));
 
+    if (bleed_on && !bleed_overboard) {
+        // J58-style return: the bled air rejoins after the rear diffuser, ahead of the
+        // afterburner. Mass and energy (enthalpy referenced to 298.15 K) are conserved.
+        // The mixed stream is carried with the hot-gas cp used downstream.
+        // Pressure assumption: the mixed total pressure is the mass-flow-weighted average of
+        // the rear-diffuser exit Pt and the stage-2 bleed Pt, with no extra mixing loss.
+        double m_core = hot_mass;
+        double m_mix = m_core + bleed_mass;
+        tt = kTref + (m_core * hot.cp * (tt - kTref) + bleed_mass * cold.cp * (bleed_tt - kTref)) / (m_mix * hot.cp);
+        pt = (m_core * pt + bleed_mass * bleed_pt) / m_mix;
+        hot_mass = m_mix;
+    }
+
     double exit_mass = hot_mass;
     double ab_loss = clamp_val(a.afterburner_dry_pressure_loss, 0.0, 0.35);
     if (ab_lit && ab_fuel > 0.0) {
@@ -627,7 +669,9 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         // Fuel already burned in the combustor counts against that limit. Excess AB fuel is
         // carried as mass but adds no heat, which keeps a rich afterburner from inventing temperature.
         constexpr double kStoichFar = 0.068;
-        double burnable_ab = std::max(0.0, std::min(ab_fuel, kStoichFar * mass_flow - main_fuel));
+        // Air available in the afterburner: inlet air, minus bleed only when it is dumped overboard.
+        double ab_air = bleed_on ? (hot_mass - main_fuel) : mass_flow;
+        double burnable_ab = std::max(0.0, std::min(ab_fuel, kStoichFar * ab_air - main_fuel));
         double tt_ab = tt + burnable_ab * eta_ab * a.fuel_lhv_j_kg / (exit_mass * hot.cp);
         if (tt_ab <= 150.0 || !std::isfinite(tt_ab)) { out.reason = "afterburner temperature invalid"; return out; }
         tt = tt_ab;
@@ -678,9 +722,10 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
         "nozzle", "Nozzle", "nozzle", 885.0, false, rpm,
         tt, ts_exit, pt, ps_exit, exit_mass, v_exit, mach_exit));
 
-    double energy_rhs = mass_flow * cold.cp * (tt0 - kTref) + compressor_power +
+    // Energy balance of the core stream at the turbine exit (before any bleed return).
+    double energy_rhs = core_mass * cold.cp * (tt0 - kTref) + compressor_power_core +
                         main_fuel * eta_b * a.fuel_lhv_j_kg - turbine_power;
-    double energy_lhs = hot_mass * hot.cp * (tt5 - kTref);
+    double energy_lhs = (core_mass + main_fuel) * hot.cp * (tt5 - kTref);
     out.energy_residual = (energy_lhs - energy_rhs) / std::max(std::abs(energy_rhs), 1.0);
 
     double shaft_supplied = turbine_power * eta_m;
@@ -698,6 +743,10 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
     out.hot_mass = hot_mass;
     out.exit_mass = exit_mass;
     out.nozzle_mass_flow = nozzle_mass;
+    out.bleed_mass = bleed_mass;
+    out.bleed_tt = bleed_tt;
+    out.bleed_pt = bleed_pt;
+    out.core_mass = core_mass;
     out.compressor_power_w = compressor_power;
     out.turbine_power_w = turbine_power;
     out.thrust_n = thrust;
@@ -708,7 +757,8 @@ MarchOut march(double mass_flow, double rpm, const std::array<double, 5>& vanes,
 
 std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vanes,
                                    double main_fuel, double ab_fuel, bool ab_lit, double ab_throttle_pct,
-                                   const Assumptions& a, double nozzle_area_override_mm2 = 0.0) {
+                                   const Assumptions& a, double nozzle_area_override_mm2 = 0.0,
+                                   double bleed_fraction = 0.0, bool bleed_overboard = false) {
     double lo_m = 0.0, hi_m = 0.0;
     double lo_f = 0.0;
     bool have_prev = false;
@@ -719,7 +769,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     for (int i = 0; i <= kScan; ++i) {
         double t = static_cast<double>(i) / kScan;
         double m = 0.08 * std::pow(14.0 / 0.08, t);
-        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
+        auto res = march(m, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
         if (!res.ok) {
             if (have_prev) {
                 // The next sample is past a flow limit (for example a turbine NGV choke).
@@ -731,7 +781,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
                 MarchOut edge;
                 for (int k = 0; k < 40; ++k) {
                     double mid = 0.5 * (good_m + bad_m);
-                    auto trial = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
+                    auto trial = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
                     if (trial.ok) { good_m = mid; edge = trial; }
                     else bad_m = mid;
                 }
@@ -770,7 +820,7 @@ std::optional<MarchOut> match_mass(double rpm, const std::array<double, 5>& vane
     MarchOut best;
     for (int it = 0; it < 44; ++it) {
         double mid = 0.5 * (lo_m + hi_m);
-        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2);
+        auto res = march(mid, rpm, vanes, main_fuel, ab_fuel, ab_lit, ab_throttle_pct, a, nozzle_area_override_mm2, bleed_fraction, bleed_overboard);
         if (!res.ok) {
             hi_m = mid;
             continue;
@@ -822,6 +872,10 @@ SimResult solve(const SimInput& input) {
     res.ab_ignition = input.ab_ignition;
     res.ab_throttle_pct = clamp_val(input.ab_throttle_pct, 0.0, 100.0);
     res.nozzle_manual = input.nozzle_manual && input.nozzle_area_mm2 > 0.0;
+    res.bleed_fraction = clamp_val(input.bleed_fraction, 0.0, 0.20);
+    res.bleed_overboard = input.bleed_overboard;
+    const double bleed_fraction = res.bleed_fraction;
+    const bool bleed_overboard = res.bleed_overboard;
     const double nozzle_override_mm2 = res.nozzle_manual
         ? clamp_val(input.nozzle_area_mm2, 4000.0, 28000.0)
         : 0.0;
@@ -900,7 +954,7 @@ SimResult solve(const SimInput& input) {
     constexpr int kRpmSteps = 44;
     for (int i = 0; i <= kRpmSteps; ++i) {
         double rpm = 3000.0 + (62000.0 - 3000.0) * (static_cast<double>(i) / kRpmSteps);
-        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2);
+        auto m = match_mass(rpm, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard);
         if (!m) continue;
         double bal = m->shaft_balance_w;
         double rel = std::abs(m->shaft_residual);
@@ -933,7 +987,7 @@ SimResult solve(const SimInput& input) {
     if (bracketed) {
         for (int it = 0; it < 36; ++it) {
             double mid = 0.5 * (lo_rpm + hi_rpm);
-            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2);
+            auto m = match_mass(mid, res.vanes_deg, main_fuel, ab_fuel, ab_lit, res.ab_throttle_pct, a, nozzle_override_mm2, bleed_fraction, bleed_overboard);
             if (!m) break;
             solved = m;
             solved_rpm = mid;
@@ -999,6 +1053,10 @@ SimResult solve(const SimInput& input) {
     res.nozzle_choked = solved->nozzle_choked;
     res.compressor_power_w = solved->compressor_power_w;
     res.turbine_power_w = solved->turbine_power_w;
+    res.bleed_mass_flow_kg_s = solved->bleed_mass;
+    res.bleed_tt_k = solved->bleed_tt;
+    res.bleed_pt_kpa = solved->bleed_pt / 1000.0;
+    res.core_mass_flow_kg_s = solved->core_mass;
     res.mass_residual = solved->mass_residual;
     res.energy_residual = solved->energy_residual;
     res.shaft_residual = solved->shaft_residual;
@@ -1049,6 +1107,13 @@ std::string result_to_json(const SimResult& r) {
     o << "\"nozzle_choked\":" << (r.nozzle_choked ? "true" : "false") << ",";
     o << "\"nozzle_manual\":" << (r.nozzle_manual ? "true" : "false") << ",";
     o << "\"compressor_power_kw\":" << clean_num(r.compressor_power_w / 1000.0) << ",";
+    o << "\"bleed_fraction\":" << clean_num(r.bleed_fraction) << ",";
+    o << "\"bleed_pct\":" << clean_num(r.bleed_fraction * 100.0) << ",";
+    o << "\"bleed_mass_flow_kg_s\":" << clean_num(r.bleed_mass_flow_kg_s) << ",";
+    o << "\"bleed_destination\":\"" << (r.bleed_overboard ? "overboard" : "return") << "\",";
+    o << "\"bleed_tt_k\":" << clean_num(r.bleed_tt_k) << ",";
+    o << "\"bleed_pt_kpa\":" << clean_num(r.bleed_pt_kpa) << ",";
+    o << "\"core_mass_flow_kg_s\":" << clean_num(r.core_mass_flow_kg_s) << ",";
     o << "\"turbine_power_kw\":" << clean_num(r.turbine_power_w / 1000.0) << ",";
     o << std::scientific << std::setprecision(3);
     o << "\"residuals\":{\"mass\":" << clean_num(r.mass_residual)
