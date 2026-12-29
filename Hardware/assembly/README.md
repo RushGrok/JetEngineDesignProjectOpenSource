@@ -44,4 +44,4 @@ The cleaned assembly removed duplicate outer casings, cleared the lower bypass p
 
 ## Unchanged
 
-The casing ends at Z = 569.8 mm. The nozzle runs to Z = 885 mm. The turbine nozzle guides are unchanged. The open top of the engine is still open.
+The casing ends at Z = 569.8 mm. The nozzle is now the full-360-degree de Laval nozzle from `Hardware/13_de_laval_nozzle/`: it mounts at Z = 825 mm, its throat is at Z = 885 mm, and its divergent exit is at Z = 999.3 mm. The turbine nozzle guides are unchanged. The open top of the engine is still open.

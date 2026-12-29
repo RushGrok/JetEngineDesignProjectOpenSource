@@ -20,6 +20,8 @@ Six external bypass tubes carry air from after compressor stage 4 to the return 
 
 Details are in the [assembly notes](Hardware/assembly/README.md).
 
+The exhaust nozzle is now a full-360-degree variable convergent-divergent (de Laval) nozzle, shown in the afterburner-open position. It replaces the earlier convergent 7-petal nozzle, which was only the bottom half of a cutaway. It mounts on the same flange at Z = 825 mm, converges to the throat at Z = 885 mm, and its divergent flaps open at a 12 degree half-angle to an exit at Z = 999.3 mm, with an exit area ratio A9/A8 of 1.72 for a Mach 2 design exit. The standalone nozzle is in [`Hardware/13_de_laval_nozzle/`](Hardware/13_de_laval_nozzle/).
+
 
 ## Full engine
 
@@ -45,7 +47,7 @@ Ignition on this side uses two opposite bolt-in triethylborane injectors, matchi
 
 ![Cutaway of the hot side with the afterburner fuel rail, TEB igniter, flame holder, and perforated liner](Hardware/cutaways/hot_side_cutaway.png)
 
-The hot side runs from the cut at Z = 365.3 mm through the turbine and the revised afterburner to the nozzle at Z = 885 mm.
+The hot side runs from the cut at Z = 365.3 mm through the turbine and the revised afterburner to the de Laval nozzle, whose throat is at Z = 885 mm and whose exit is at Z = 999.3 mm.
 
 The afterburner fuel is twelve radial spray bars on an external manifold. Scaling the spray-bar station in NACA RM E55L12 to this engine put that station inside the turbine, so the bars were placed near the front of the afterburner instead, at Z = 505 mm. That is 100 mm upstream of the flame holder. The bars sit between the inlet struts, and the shell penetrations stay ahead of the perforated liner, which starts at Z = 590 mm.
 
