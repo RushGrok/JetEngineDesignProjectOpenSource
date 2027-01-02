@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beethoven 3 Microturbine</title>
+  <meta name="description" content="Beethoven 3, a 550 N class turbojet design model by Colton Sullivan. Rotate the 3D engine in the browser.">
+  <link rel="canonical" href="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/beethoven3.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Beethoven No. 8">
+  <meta property="og:title" content="Beethoven 3 Microturbine">
+  <meta property="og:description" content="550 N class turbojet. 115 mm centrifugal compressor, annular combustor, axial turbine. Design model by Colton Sullivan, not yet built.">
+  <meta property="og:url" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/beethoven3.html">
+  <meta property="og:image" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/models/beethoven3_preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Side view of the Beethoven 3 turbojet 3D model">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Beethoven 3 Microturbine">
+  <meta name="twitter:description" content="550 N class turbojet. 115 mm centrifugal compressor, annular combustor, axial turbine. Design model by Colton Sullivan, not yet built.">
+  <meta name="twitter:image" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/models/beethoven3_preview.png">
+  <meta name="twitter:image:alt" content="Side view of the Beethoven 3 turbojet 3D model">
+
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+  <style>
+    .viewer-page {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 56px;
+    }
+
+    .viewer-kicker {
+      margin: 0 0 8px;
+      color: var(--gold);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .viewer-page h1 {
+      margin: 0 0 6px;
+    }
+
+    .viewer-subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 1.15rem;
+    }
+
+    .viewer-stage {
+      background: #070b14;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 280px;
+    }
+
+    model-viewer {
+      display: block;
+      width: 100%;
+      height: min(68vh, 620px);
+      background-color: #070b14;
+      --poster-color: #070b14;
+    }
+
+    .viewer-hint {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .specs {
+      margin-top: 28px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px 24px;
+    }
+
+    .specs h2 {
+      margin-bottom: 12px;
+    }
+
+    .specs ul {
+      margin: 0;
+      padding-left: 1.2rem;
+      color: var(--muted);
+    }
+
+    .specs li {
+      margin: 6px 0;
+    }
+
+    .design-note {
+      margin: 16px 0 0;
+      color: var(--text);
+    }
+
+    .viewer-nav {
+      margin-top: 22px;
+    }
+
+    @media (max-width: 700px) {
+      .viewer-page {
+        width: calc(100% - 20px);
+        padding-top: 16px;
+      }
+
+      model-viewer {
+        height: min(58vh, 460px);
+      }
+
+      .specs {
+        padding: 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="wordmark">Beethoven 3</p>
+  </header>
+
+  <main class="viewer-page">
+    <p class="viewer-kicker">Microturbine</p>
+    <h1>Beethoven 3 Microturbine</h1>
+    <p class="viewer-subtitle">550 N class turbojet</p>
+
+    <div class="viewer-stage">
+      <model-viewer
+        id="engine"
+        src="models/beethoven3_turbojet.glb"
+        poster="models/beethoven3_preview.png"
+        alt="Beethoven 3 turbojet, a 550 N class microturbine design model"
+        camera-controls
+        touch-action="pan-y"
+        auto-rotate
+        auto-rotate-delay="800"
+        rotation-per-second="18deg"
+        camera-orbit="90deg 75deg auto"
+        camera-target="auto auto auto"
+        shadow-intensity="1"
+        shadow-softness="0.8"
+        exposure="1.05"
+        environment-image="neutral"
+        tone-mapping="neutral"
+        interaction-prompt="auto"
+        loading="eager">
+      </model-viewer>
+    </div>
+    <p class="viewer-hint">Drag to rotate. Pinch or scroll to zoom. On a phone, swipe up or down to scroll the page.</p>
+
+    <section class="specs" aria-labelledby="specs-title">
+      <h2 id="specs-title">Design specs</h2>
+      <ul>
+        <li>115 mm centrifugal compressor at 83,000 rpm</li>
+        <li>Pressure ratio ~3.8</li>
+        <li>0.93 kg/s airflow</li>
+        <li>Annular combustor</li>
+        <li>Axial turbine</li>
+        <li>~550 N design thrust</li>
+      </ul>
+      <p class="design-note">Design model by Colton Sullivan, not yet built.</p>
+    </section>
+
+    <p class="viewer-nav">
+      <a href="index.html">Back to Beethoven No. 8</a>
+      ·
+      <a href="simulation.html">Station simulator</a>
+      ·
+      <a href="https://github.com/RushGrok/JetEngineDesignProjectOpenSource">Project repository</a>
+    </p>
+  </main>
+
+  <script type="module">
+    const viewer = document.querySelector("#engine");
+
+    const applyMetal = () => {
+      const materials = viewer.model?.materials ?? [];
+      for (const material of materials) {
+        const pbr = material.pbrMetallicRoughness;
+        pbr.setBaseColorFactor("#b8bcc2");
+        pbr.setMetallicFactor(0.8);
+        pbr.setRoughnessFactor(0.35);
+      }
+    };
+
+    viewer.addEventListener("load", applyMetal);
+    if (viewer.loaded) applyMetal();
+  </script>
+</body>
+</html>
