@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beethoven No. 8 – five-stage turbojet with variable stator vanes</title>
+<meta name="description" content="Interactive 3D model of Beethoven No. 8, an open-source five-stage turbojet with variable stator vanes designed by Colton Sullivan.">
+<meta property="og:title" content="Beethoven No. 8 – five-stage turbojet with variable stator vanes">
+<meta property="og:description" content="Interactive 3D model of Beethoven No. 8, an open-source five-stage turbojet with variable stator vanes designed by Colton Sullivan.">
+<meta property="og:image" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/viewer/images/preview.png">
+<meta property="og:url" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/viewer/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Beethoven No. 8 – five-stage turbojet with variable stator vanes">
+<meta name="twitter:description" content="Interactive 3D model of Beethoven No. 8, an open-source five-stage turbojet with variable stator vanes designed by Colton Sullivan.">
+<meta name="twitter:image" content="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/viewer/images/preview.png">
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<style>
+ body{margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+ header{padding:20px 24px 8px}h1{margin:0;font-size:1.6rem}h2{margin:4px 0 0;font-weight:400;color:#9aa4ae;font-size:1rem}
+ model-viewer{width:100%;height:70vh;background:radial-gradient(circle at 50% 40%,#2a313b,#0d1117)}
+ .specs{padding:12px 24px 32px;max-width:900px}ul{line-height:1.7;padding-left:20px}.note{color:#9aa4ae;font-size:.9rem}
+ a{color:#58a6ff}
+ .tabs{padding:4px 24px 10px;display:flex;gap:8px;flex-wrap:wrap}
+ .tabs button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:999px;padding:8px 16px;font-size:.95rem;cursor:pointer}
+ .tabs button[aria-pressed="true"]{background:#e6edf3;color:#0d1117;border-color:#e6edf3}
+</style>
+</head>
+<body>
+<header><h1>Beethoven No. 8</h1><h2>Five-stage turbojet with variable stator vanes · drag to rotate, scroll or pinch to zoom</h2></header>
+
+<model-viewer id="mv" src="models/beethoven_no8.glb" alt="Beethoven No. 8 turbojet 3D model"
+ camera-controls auto-rotate auto-rotate-delay="1500" touch-action="pan-y" shadow-intensity="1"
+ exposure="1.1" environment-image="neutral" camera-orbit="60deg 75deg auto"></model-viewer>
+<div class="specs">
+<ul>
+<li>Five-stage axial compressor; each stage has a rotor followed by a row of 24 variable stator vanes, each row with its own control</li>
+<li>Annular main combustor fed by a fuel ring with eight nozzles, lit by two bolt-in triethylborane igniters</li>
+<li>Three-stage turbine, then an afterburner with a two-ring V-gutter flame holder and a perforated liner</li>
+<li>Six external bypass tubes carry air from after compressor stage 4 to the return after the last turbine rotor</li>
+<li>Full-360-degree variable convergent-divergent nozzle, exit area ratio A9/A8 of 1.72 for a Mach 2 design exit</li>
+</ul>
+<p class="note">Design model by Colton Sullivan. The viewer shows the current combined assembly. CAD files and design notes are in the <a href="https://github.com/RushGrok/JetEngineDesignProjectOpenSource">Beethoven No. 8 repository</a>. <a href="https://rushgrok.github.io/JetEngineDesignProjectOpenSource/simulation.html">Open the simulator</a>.</p>
+</div>
+<script>
+const mv=document.getElementById('mv');
+
+
+</script>
+</body>
+</html>
